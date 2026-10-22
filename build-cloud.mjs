@@ -38,6 +38,15 @@ const ssrEntry = path.join(root, 'dist/server/ssr/index.js');
 // same module so React's dispatcher and hooks do not get separate instances.
 if (fs.existsSync(ssrModuleEntry)) fs.writeFileSync(ssrEntry, "export * from './index.mjs';\nexport { default } from './index.mjs';\n");
 if (!fs.existsSync(ssrEntry)) throw new Error('Missing SSR entrypoint required by the Vinext loader.');
+const meetingAssets=(await import('./build/generated-private-assets.mjs')).default;
+const privateNames=Object.entries(meetingAssets).filter(([,value])=>!value.publicURL).map(([name])=>name);
+// Private bytes live only in the Worker. Do not rely on CDN/hosting routing to
+// run application authorization in front of a file in the public directory.
+for(const base of ['dist/client','dist'])for(const relative of privateNames){
+  const target=path.resolve(root,base,relative),boundary=path.resolve(root,base)+path.sep;
+  if(!target.startsWith(boundary))throw new Error('Invalid generated asset path.');
+  if(fs.lstatSync(target,{throwIfNoEntry:false})?.isFile())fs.unlinkSync(target);
+}
 // Remove only allowlisted files left by the previous static build. Runtime
 // assets now live under dist/client; never remove directories or user data.
 const outputRoot = path.resolve(root, 'dist');

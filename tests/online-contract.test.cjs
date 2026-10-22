@@ -193,7 +193,7 @@ test('公開原公版資料不包含原電腦使用者路徑', () => {
   for (const name of templates) assert.equal(fs.readFileSync(path.join(root, 'templates', name)).subarray(0, 2).toString(), 'PK', name);
 });
 
-test('正式部署包只含核准的公開資產，沒有使用者草稿、管理設定、憑證或本機程式', () => {
+test('正式部署包只含核准的公開資產，沒有使用者草稿、管理設定、憑證或本機程式', async () => {
   const cloudBuild = fs.existsSync(path.join(root, 'dist/server/index.js'));
   const output = path.join(root, cloudBuild ? 'dist/client' : 'dist');
   function walk(directory, prefix = '') {
@@ -210,6 +210,7 @@ test('正式部署包只含核准的公開資產，沒有使用者草稿、管�
   const frameworkFiles = new Set(['.assetsignore', '_headers', 'vinext-client-entry-manifest.json']);
   const published = allPublished.filter(name => !cloudBuild || !name.startsWith('_next/') && !name.startsWith('.vite/') && !frameworkFiles.has(name));
   expected.push('brand/ntut-student-union-banner.png','brand/ntut-student-union-logo.png','templates/council-report-base.docx');
+  if(cloudBuild){const {privateArea}=await import('../server/workspace-access.mjs');const safe=expected.filter(name=>privateArea('/'+name)!=='meeting');expected.splice(0,expected.length,...safe);}
   assert.deepEqual(published, expected.sort());
   for (const name of published) assert.ok(fs.readFileSync(path.join(output, name)).equals(fs.readFileSync(path.join(root, name.startsWith('brand/') ? 'report-assets/'+name : name))), 'Rebuild required for ' + name);
   for (const name of published.filter(name => /\.(?:js|css|html)$/.test(name))) {
@@ -223,7 +224,8 @@ test('正式部署包只含核准的公開資產，沒有使用者草稿、管�
     const config = JSON.parse(read('dist/server/wrangler.json'));
     assert.equal(config.main, 'index.js');
     assert.ok(fs.existsSync(path.join(root, 'dist/server/ssr/index.js')), 'The deployed SSR loader requires this exact module path');
-    assert.equal(config.assets.run_worker_first, true, 'Every direct personnel/template asset must pass the Worker gate');
+    assert.equal(config.assets.run_worker_first, true);
+    assert.equal(allPublished.some(name=>name.includes('generated-private-assets')),false,'The Worker asset manifest must never enter the browser/CDN bundle');
     assert.equal(config.assets.binding, 'ASSETS');
     assert.ok(fs.existsSync(path.join(root, 'dist/.openai/drizzle/0000_dapper_bloodaxe.sql')));
   }

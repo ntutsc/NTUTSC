@@ -30,11 +30,15 @@ async function post(path,data,user,origin=base){return buffered(path,{method:'PO
 let state=await (await get('/api/council','owner')).json();
 if(state.setup)assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'測試管理員'},'owner')).status,200);
 for(const path of ['/','/public','/public/attendance','/api/reports?public=1','/api/attendance'])assert.equal((await get(path)).status,200,path);
-for(const path of ['/meeting','/approval','/personnel-data.js','/%70ersonnel-data.js','/index.html','/templates/minutes.docx','/api/council','/api/files','/api/reports','/api/access'])assert.equal((await get(path)).status,401,path);
-for(const path of ['/meeting','/personnel-data.js','/api/council','/api/reports','/api/access'])assert.equal((await get(path,'stranger')).status,403,path);
+for(const path of ['/meeting','/approval','/personnel-data.js','/%70ersonnel-data.js','/index.html','/templates/minutes.docx','/api/meeting-assets/personnel-data.js','/api/meeting-assets/templates/minutes.docx','/api/report-template','/api/council','/api/files','/api/reports','/api/access'])assert.equal((await get(path)).status,401,path);
+for(const path of ['/meeting','/personnel-data.js','/api/meeting-assets/personnel-data.js','/api/report-template','/api/council','/api/reports','/api/access'])assert.equal((await get(path,'stranger')).status,403,path);
 assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'陌生人'},'stranger')).status,403);
 assert.equal((await get('/meeting','owner')).status,200);
 assert.equal((await get('/personnel-data.js','owner')).status,200);
+const privateScript=await get('/api/meeting-assets/personnel-data.js','owner');assert.equal(privateScript.status,200);assert.match(await privateScript.text(),/MeetingPersonnelDirectory/);assert.match(privateScript.headers.get('cache-control'),/no-store/);
+assert.equal((await get('/api/meeting-assets/templates/minutes.docx','owner')).status,200);
+assert.equal((await get('/api/report-template','rep')).status,200,'Representatives can export their report without being council members');
+assert.equal((await get('/api/meeting-assets/personnel-data.js','rep')).status,403);
 assert.equal((await post('/api/access',{email:users.rep[1],name:'測試代表',active:true},'owner')).status,200);
 assert.equal((await get('/meeting','rep')).status,403,'Representative role alone does not grant staff access');
 assert.equal((await get('/api/access','rep')).status,403);

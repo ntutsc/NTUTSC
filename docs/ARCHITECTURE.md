@@ -28,7 +28,9 @@ Sites 驗證訪客並注入可信身分標頭。登入只代表已確認帳號�
 - 簽核動作另查承辦人、簽核順序、角色及本人同意，不能因為能開頁面就代他人蓋章。
 - 公開 API 只輸出核准欄位；出席統計需要另行確認與同意公開。
 
-`build-cloud.mjs` 令所有資產先經 Worker，並以 `ASSETS` 綁定提供。`/personnel-data.js`、內部 JavaScript、公版模板、`/index.html` 及 URL 編碼變體也必須通過權限檢查；不能只隱藏導覽按鈕。私人回應使用 `private, no-store`。
+內部 JavaScript、名冊與公版模板不放在公開靜態目錄。`build-online.mjs` 由來源生成只供伺服器使用的 `build/generated-private-assets.mjs`，由 Worker 在 `/api/meeting-assets/` 完成議會成員授權後提供；HTML 的相對資產使用此受保護入口。此生成檔不提交 GitHub。
+
+代表匯出公版另由 `/api/report-template` 核對代表資格，不需要議會成員資格。品牌、樣式與一般第三方函式庫可作公開靜態資產。`build-cloud.mjs` 保留 Worker 優先設定，但權限不依賴主機是否先處理靜態檔案；打包時再次確認私人檔案未進入 CDN 目錄。私人回應使用 `private, no-store`。
 
 ## 資料變更
 

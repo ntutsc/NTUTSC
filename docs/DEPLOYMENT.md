@@ -40,7 +40,8 @@ Google 歸檔帳號固定為 `ntut_sc@mail.ntut.edu.tw`。需在 Google Cloud �
 ## 發布後驗收
 
 - 未登入：入口、`/public`、`/public/attendance` 正常；只看到已確認公開資訊。
-- 未登入：`/meeting`、`/approval`、`/personnel-data.js`、`/templates/minutes.docx` 回傳拒絕，私人 API 為 401。
+- 未登入：`/meeting`、`/approval` 及 `/api/meeting-assets/personnel-data.js` 回傳 401；舊的名冊與模板直接網址為 401 或 404，不能直接下載。
+- 檢查 `dist/client` 不含 `personnel-data.js`、會議工具內部程式或 `templates/`。私有資產只能存在於 Worker 程式碼，不能依賴靜態主機執行權限檢查。
 - 已登入但未授權：私人功能為 403，不可讀取名冊或他人的回報與附件。
 - 授權代表：可儲存自己的回報、上傳附件、Word 匯出；代表資格不會自動賦予議會內部功能。
 - 議會成員：六寶工具及簽核可用；撤銷成員資格後重新要求即被拒絕。

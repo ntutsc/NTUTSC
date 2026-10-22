@@ -24,3 +24,4 @@ backups/
 client_secret*.json
 credentials*.json
 *.log
+/build/generated-private-assets.mjs

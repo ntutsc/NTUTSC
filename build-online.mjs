@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { privateArea } from './server/workspace-access.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const serverAssets = process.argv.includes('--public');
@@ -21,11 +22,23 @@ for (const kind of kinds) {
   assets.push(name);
 }
 fs.mkdirSync(output, { recursive: true });
+const manifest = {};
+const visibleAssets = assets.filter(name => !serverAssets || privateArea('/' + name) !== 'meeting');
 for (const name of assets) {
   const target = path.join(output, name);
+  if (serverAssets && !visibleAssets.includes(name)) {
+    const bytes = fs.readFileSync(path.join(root, name));
+    const binary = name.endsWith('.docx');
+    manifest[name] = { content: bytes.toString(binary ? 'base64' : 'utf8'), encoding: binary ? 'base64' : 'utf8', mime: binary ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'text/javascript; charset=utf-8' };
+    // Delete only this known generated file, never source or user data.
+    if (fs.lstatSync(target, {throwIfNoEntry:false})?.isFile()) fs.unlinkSync(target);
+    continue;
+  }
+  manifest[name] = { publicURL: '/' + name };
   fs.mkdirSync(path.dirname(target), { recursive: true });
   if (!name.startsWith('brand/')) fs.copyFileSync(path.join(root, name), target);
 }
+if (serverAssets) fs.writeFileSync(path.join(root, 'build/generated-private-assets.mjs'), 'export default ' + JSON.stringify(manifest) + ';\n');
 function walk(directory, prefix = '') {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const name = prefix + entry.name;
@@ -34,6 +47,6 @@ function walk(directory, prefix = '') {
   });
 }
 const published = walk(output);
-if (published.length !== assets.length || published.some(name => !assets.includes(name))) throw new Error('Unexpected public asset; inspect dist before publishing.');
-const bytes = assets.reduce((sum, name) => sum + fs.statSync(path.join(output, name)).size, 0);
-console.log('Built online meeting tool: ' + assets.length + ' public assets, ' + bytes + ' bytes; original template hashes verified.');
+if (published.length !== visibleAssets.length || published.some(name => !visibleAssets.includes(name))) throw new Error('Unexpected public asset; inspect dist before publishing.');
+const bytes = visibleAssets.reduce((sum, name) => sum + fs.statSync(path.join(output, name)).size, 0);
+console.log('Built online meeting tool: ' + visibleAssets.length + ' public assets, ' + (assets.length-visibleAssets.length) + ' server-only assets, ' + bytes + ' public bytes; original template hashes verified.');

@@ -32,9 +32,10 @@ export const privateAssets = new Set([
 
 export function privateArea(pathname) {
   // Decode to prevent /%70ersonnel-data.js from escaping the gate.
-  let path; try { path = decodeURIComponent(pathname); } catch { return 'meeting'; }
-  path = path.replace(/\/+$/, '') || '/';
-  if (path === '/meeting' || path === '/index.html' || path.startsWith('/api/google/') || path.startsWith('/api/ai/') || path.startsWith('/templates/') || privateAssets.has(path.slice(1))) return 'meeting';
+  let path=pathname;
+  try { for(let n=0;n<4;n++){const decoded=decodeURIComponent(path);if(decoded===path)break;path=decoded;} } catch { return 'meeting'; }
+  const parts=[];for(const part of path.replace(/\\/g,'/').split('/')){if(part==='..')parts.pop();else if(part&&part!=='.')parts.push(part);}path='/'+parts.join('/');
+  if (path === '/meeting' || path === '/index.html' || path.startsWith('/api/meeting-assets/') || path.startsWith('/api/google/') || path.startsWith('/api/ai/') || path.startsWith('/templates/') || privateAssets.has(path.slice(1))) return 'meeting';
   if (path === '/approval' || path.startsWith('/approval/') || path === '/api/council' || path === '/api/attachment') return 'approval';
   return null;
 }

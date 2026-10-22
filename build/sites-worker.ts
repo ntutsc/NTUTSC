@@ -9,6 +9,7 @@ import { handleMeetingRegistry } from "../server/meeting-registry.mjs";
 import { handleCloudPersonnel } from "../server/cloud-personnel.mjs";
 import { handleAIServices } from "../server/ai-services.mjs";
 import { privateArea, workspaceAccess, deniedResponse } from "../server/workspace-access.mjs";
+import { meetingAssetResponse } from "../server/meeting-assets.mjs";
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
@@ -21,6 +22,8 @@ export default {
         if (!(area === 'approval' ? access.approval : access.allowed)) return deniedResponse(request, access);
       } catch { return Response.json({error:'權限檢查暫時無法完成，請稍後重試。'}, {status:503,headers:{'Cache-Control':'private, no-store'}}); }
     }
+    if (url.pathname.startsWith('/api/meeting-assets/')) return meetingAssetResponse(request,url.pathname.slice('/api/meeting-assets/'.length));
+    if (area === 'meeting' && !url.pathname.startsWith('/api/') && url.pathname !== '/meeting' && url.pathname !== '/meeting/' && url.pathname !== '/index.html') return meetingAssetResponse(request,url.pathname.slice(1));
     if (googleCallback || url.pathname === '/meeting' || url.pathname === '/meeting/' || url.pathname === '/index.html' || url.pathname.startsWith('/api/google/') || url.pathname.startsWith('/api/ai/')) {
       return (async () => {
         try {
