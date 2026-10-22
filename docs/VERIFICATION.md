@@ -43,4 +43,6 @@ node tests/workspace-built.integration.mjs
 
 正式 Google 同意畫面、學校帳號授權與真實郵件寄送需由承辦人操作；本次不以正式寄送或正式核章作測試。舊回報網站的個人資料與附件尚未搬移，需由資料擁有者依 DATA.md 操作。
 
-GitHub Actions 的結果以該次提交的執行紀錄為準；本機通過不代表已在 GitHub 執行。
+GitHub Actions 已驗證乾淨安裝、型別檢查、正式建置、回歸及完整 Worker 角色流程，結果成功：[執行紀錄](https://github.com/ntutsc/NTUTSC/actions/runs/39748385661)。
+
+正式站已確認入口、公開摘要與出席統計為 200；私人頁面、直接名冊與模板網址、受保護資產 API、私人資料 API 均拒絕匿名存取。偽造使用者識別標頭仍回傳 401。授權帳號可在瀏覽器正常載入六寶與內部名冊。
