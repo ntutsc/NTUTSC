@@ -1,0 +1,165 @@
+{
+  "formatVersion": 1,
+  "templates": {
+    "notice": {
+      "label": "會議通知",
+      "sourceName": "SC-1900xx 114年 會議名稱 會議通知.docx",
+      "sha256": "73d08fd73b27b9aff894bb6f2c95a491fecfe57e8705989b9ff7693f433116c8",
+      "pageCount": 1,
+      "sectionCount": 1,
+      "pageGeometry": {
+        "pgSz": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w": "11906",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}h": "16838"
+        },
+        "pgMar": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}top": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}right": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}bottom": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}left": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}header": "851",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}footer": "992",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}gutter": "0"
+        },
+        "cols": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}space": "425"
+        }
+      },
+      "tableCount": 1
+    },
+    "signin": {
+      "label": "會議簽到",
+      "sourceName": "SC-1900xx 114年 會議名稱 會議簽到.docx",
+      "sha256": "3b44e4085855519471b24e9dbd3a84f4983752b9bbb9c4c3e98a460a80326368",
+      "pageCount": 1,
+      "sectionCount": 1,
+      "pageGeometry": {
+        "pgSz": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w": "11906",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}h": "16838",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}code": "9"
+        },
+        "pgMar": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}top": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}right": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}bottom": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}left": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}header": "284",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}footer": "284",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}gutter": "0"
+        },
+        "cols": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}space": "425"
+        }
+      },
+      "tableCount": 2,
+      "originalSha256": "c83b00c8201930064010ae1fdde5120c65af11f9b43fd2feff37bee7979c9e53",
+      "publicSanitized": true,
+      "sanitizationReason": "公開版本已清除簽到範例列的班級、學號及姓名；保留公版版面、表頭與紅字規範。"
+    },
+    "establishment": {
+      "label": "成會單",
+      "sourceName": "SC-1900xx 114年 會議名稱 成會單.docx",
+      "sha256": "4643c2fca2436f7e520e0e1e079d543fc909853f34ba5309026293d54f8d6884",
+      "pageCount": 1,
+      "sectionCount": 1,
+      "pageGeometry": {
+        "pgSz": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w": "11906",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}h": "16838"
+        },
+        "pgMar": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}top": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}right": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}bottom": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}left": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}header": "851",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}footer": "992",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}gutter": "0"
+        },
+        "cols": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}space": "425"
+        }
+      },
+      "tableCount": 1
+    },
+    "proposal": {
+      "label": "提案單",
+      "sourceName": "SC-1900xx 114年 會議名稱 提案單.docx",
+      "sha256": "118c61d1e6ffa2a8598783c14c15e22c3b1573acda8989eccb9f8d9f250649e7",
+      "pageCount": 1,
+      "sectionCount": 1,
+      "pageGeometry": {
+        "pgSz": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w": "11906",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}h": "16838"
+        },
+        "pgMar": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}top": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}right": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}bottom": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}left": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}header": "851",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}footer": "992",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}gutter": "0"
+        },
+        "cols": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}space": "425"
+        }
+      },
+      "tableCount": 1
+    },
+    "resolutions": {
+      "label": "決議單",
+      "sourceName": "SC-1900xx 114年 會議名稱 決議單.docx",
+      "sha256": "311e9c3ac11a11053bdf485eb40eda28634fbeb3c3e12c812b253dab9e54ffc1",
+      "pageCount": 1,
+      "sectionCount": 1,
+      "pageGeometry": {
+        "pgSz": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w": "11906",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}h": "16838"
+        },
+        "pgMar": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}top": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}right": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}bottom": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}left": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}header": "851",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}footer": "992",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}gutter": "0"
+        },
+        "cols": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}space": "425"
+        }
+      },
+      "tableCount": 1
+    },
+    "minutes": {
+      "label": "會議記錄",
+      "sourceName": "SC-1900xx 114年 會議名稱 會議記錄.docx",
+      "sha256": "dee99e7c74177acd950caf4f46f021f9e2b9758b8fdc5ab4a581dae9d45e252e",
+      "pageCount": 1,
+      "sectionCount": 1,
+      "pageGeometry": {
+        "pgSz": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}w": "11906",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}h": "16838"
+        },
+        "pgMar": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}top": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}right": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}bottom": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}left": "720",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}header": "851",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}footer": "992",
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}gutter": "0"
+        },
+        "cols": {
+          "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}space": "425"
+        }
+      },
+      "tableCount": 1
+    }
+  }
+}

@@ -1,0 +1,54 @@
+# 部署說明
+
+## 正式站與專案識別
+
+正式網址：`https://ntut-council-desk-20261022.caizongdai.chatgpt.site/`。
+
+`.openai/hosting.json` 保留既有 Sites 專案識別、`DB` 及 `BUCKET` 綁定。更新原網址時保留這個檔案，不要新建 Site，也不要把專案 ID 換成 GitHub 儲存庫名稱。
+
+## 更新原網址
+
+1. 從 GitHub 取得已審閱的版本，確認 `npm ci`、`npm run typecheck`、`npm run build`、`npm test` 通過。
+2. 由擁有該 Sites 專案編輯權的帳號，在 Codex 連接 Sites，開啟此專案。可直接要求：「依這個儲存庫更新 `.openai/hosting.json` 指向的既有議會工作台，保留 DB、BUCKET 與公開入口，依 Sites 技能同步原始碼、打包並部署。」
+3. Sites 工作流程會使用短效原始碼存取權，把同一份來源提交到平台原始碼服務；建置 `node build-cloud.mjs`，打包 `dist`，保存版本後部署。驗證的 commit、封存包與部署版本必須一致。
+4. 既有 owner-private 站先以私有發布流程更新，確認應用程式權限已部署後，再把整站入口設為 public。之後維持公開入口，內部功能由伺服器判斷權限。
+5. 記錄 GitHub commit、Sites 版本號、部署時間及結果網址。原始碼存取 token 只透過支援的 stdin 流程傳入，不存檔。
+
+`build-online.mjs --public` 產生 meeting 資產；`build-cloud.mjs` 再建置 Worker／SSR，補齊部署入口與資產綁定。請使用 `npm run build`，不要只跑框架 build。
+
+正式部署內容包含 `dist/.openai/drizzle` 的 SQL。0003 新增回報、附件索引、代表權限資料表，使用新增式遷移，不刪除既有簽核或 Google 資料。
+
+## 環境設定
+
+下列值設定在 Sites 的環境變數／機密設定中。`.env.example` 只記錄名稱，不能填入真實憑證後提交。
+
+| 變數 | 格式與作用 |
+| --- | --- |
+| `WORKSPACE_ADMIN_EMAILS` | JSON 信箱陣列；可初始化議會工作區並進入內部會議工具的指定管理員 |
+| `REPORT_ADMIN_EMAILS` | JSON 信箱陣列；管理代表填報資格 |
+| `REPORT_REPRESENTATIVES` | JSON 陣列，每筆含 `email`、`name`；初始代表名單 |
+| `GOOGLE_CLIENT_ID` | Google OAuth 網站用戶端識別 |
+| `GOOGLE_CLIENT_SECRET` | OAuth secret，設為機密 |
+| `GOOGLE_REDIRECT_URI` | 精確等於正式站根網址，含末尾 `/`，並加入 Google OAuth 核准轉址 |
+| `GOOGLE_EXPECTED_ACCOUNT` | 指定學校 Google 帳號 |
+| `GOOGLE_TOKEN_ENCRYPTION_KEY` | 既有 token 加密金鑰，設為機密；不可任意更換 |
+
+Google 歸檔帳號固定為 `ntut_sc@mail.ntut.edu.tw`。需在 Google Cloud 開啟相關 API，建立網站 OAuth 用戶端、加入正式轉址，並依組織要求完成同意畫面／測試使用者設定。承辦人於 `/meeting` 的 Google 連接按鈕完成授權。
+
+換 GitHub 儲存庫不會自動更換 Google OAuth、Sites 擁有者或資料庫。每項權限需分別交接。
+
+## 發布後驗收
+
+- 未登入：入口、`/public`、`/public/attendance` 正常；只看到已確認公開資訊。
+- 未登入：`/meeting`、`/approval`、`/personnel-data.js`、`/templates/minutes.docx` 回傳拒絕，私人 API 為 401。
+- 已登入但未授權：私人功能為 403，不可讀取名冊或他人的回報與附件。
+- 授權代表：可儲存自己的回報、上傳附件、Word 匯出；代表資格不會自動賦予議會內部功能。
+- 議會成員：六寶工具及簽核可用；撤銷成員資格後重新要求即被拒絕。
+- 管理員：可調整名單；最後一位有效簽核管理員不能移除。
+- 寄送與核章需由實際操作者在畫面明確完成，不以測試代替正式操作。
+
+## 回復與其他主機
+
+功能版本有問題時部署上一個成功保存的 Sites 版本；先保留錯誤紀錄。新增資料表不因程式回復而刪除。正式資料損壞需使用資料備份回復，單獨回復程式版本無法恢復資料。
+
+GitHub Actions 不保存部署密鑰，也不自動發布。若未來改用其他主機，必須先實作可信身分驗證、禁止外部偽造 `oai-authenticated-user-*`，並規劃使用者 ID、D1、R2 與 Google 加密資料的搬移。此版本尚未提供獨立主機身分驗證介接。

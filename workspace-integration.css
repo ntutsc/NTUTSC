@@ -1,0 +1,16 @@
+@media screen {
+  .workspace-switch {display:flex;gap:4px;margin-bottom:20px;padding:4px;border:1px solid var(--line);background:#fff;border-radius:4px;}
+  .workspace-switch a {flex:1;padding:9px 6px;text-align:center;font-size:12px;text-decoration:none;color:var(--ink);border-radius:3px;}
+  .workspace-switch a[aria-current="page"] {background:var(--ink);color:#fff;}
+  .workflow a.nav-item {text-decoration:none;display:flex;align-items:center;gap:13px;color:var(--ink);}
+  .workflow a.nav-item:hover {background:var(--mint);}
+  .council-handoff {border-top-color:#f7da98;}
+  .council-handoff-action {display:flex;align-items:end;padding-bottom:2px;}
+  .council-handoff .form-grid {max-width:780px;}
+  .mobile-nav a {padding:10px;font-size:12px;color:var(--ink);text-decoration:none;white-space:nowrap;}
+  .new-workspace-note {margin:0 0 22px;border:1px solid var(--line);padding:14px 18px;background:white;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .new-workspace-note strong {font-size:14px;}
+  .new-workspace-note span {font-size:12px;color:var(--muted);flex:1;min-width:230px;}
+  .new-workspace-note a {font-size:12px;color:var(--green);}
+  @media(max-width:700px){.council-handoff .card-heading{flex-wrap:wrap}.council-handoff-action .button{width:100%}.mobile-nav{overflow:auto}.sidebar .brand span{font-size:21px}}
+}

@@ -1,0 +1,11 @@
+import {Data} from './report-model';
+export function attendanceProjection(d:Data,id:string){if(d.status!=='已提交'||d.attendancePublic!==true||d.attendanceConfirmed!==true||!d.attendanceConfirmer?.trim()||!d.meetingType?.trim())return [];return [{id,title:d.title,meetingType:d.meetingType,date:d.date,start:d.start||'',session:d.session||d.title,representatives:(d.representatives||[]).map((r:Data)=>({name:r.name,attendance:r.attendance})).filter((r:Data)=>r.name)}]}
+export function calculateAttendance(records:Data[]){
+ const sessions=new Map<string,Data[]>();for(const r of records){const key=[r.meetingType,r.date,r.session||r.title].join('|');sessions.set(key,[...(sessions.get(key)||[]),r])}
+ const persons=new Map<string,Data>();let conflicts=0,pending=0;const meetingRows:Data[]=[];
+ for(const rows of sessions.values()){const people=new Map<string,Set<string>>();for(const r of rows)for(const p of r.representatives||[]){const name=String(p.name||'').trim();if(!name)continue;if(!people.has(name))people.set(name,new Set());people.get(name)!.add(p.attendance)}let arrived=0,confirmed=0,unknown=0;
+ for(const [name,states] of people){const valid=[...states].filter(s=>['全程','部分','請假','缺席'].includes(s));const conflicted=new Set(valid).size>1;const status=conflicted?'紀錄衝突':valid[0]||'待確認';if(!persons.has(name))persons.set(name,{name,full:0,partial:0,leave:0,absent:0,pending:0,conflicts:0});const person=persons.get(name)!;if(conflicted){conflicts++;person.conflicts++;unknown++}else if(status==='待確認'){pending++;person.pending++;unknown++}else{confirmed++;if(status==='全程'){person.full++;arrived++}if(status==='部分'){person.partial++;arrived++}if(status==='請假')person.leave++;if(status==='缺席')person.absent++}}
+ meetingRows.push({meetingType:rows[0].meetingType,title:rows[0].title,date:rows[0].date,expected:people.size,confirmed,arrived,pending:unknown,rate:confirmed?arrived/confirmed:null});}
+ const list:Data[]=[...persons.values()].map(p=>({...p,total:p.full+p.partial+p.leave+p.absent,rate:p.full+p.partial+p.leave+p.absent?(p.full+p.partial)/(p.full+p.partial+p.leave+p.absent):null}));
+ return {persons:list,meetings:meetingRows.sort((a,b)=>b.date.localeCompare(a.date)),sessions:sessions.size,conflicts,pending,confirmed:list.reduce((a,p)=>a+p.total,0),arrived:list.reduce((a,p)=>a+p.full+p.partial,0)};
+}

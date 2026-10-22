@@ -1,0 +1,2 @@
+import {getReportAccess,accessDenied} from '../../../report-access';
+export async function GET(){const access=await getReportAccess();if(!access.role)return accessDenied(access);return Response.json({ready:false,code:'WEBSITE_DRIVE_AUTH_UNAVAILABLE',message:'目前可在 ChatGPT 對話中操作指定 Google Drive，但網站端的 Drive 授權尚未啟用。下載歸檔包不代表已上傳。',rootURL:'https://drive.google.com/drive/folders/1J10roh8c0WT6GW3sOlQCdV0bXZQT9nJb'},{headers:{'Cache-Control':'no-store'}})}

@@ -1,0 +1,64 @@
+// Default: an ephemeral real Worker runtime. Set COUNCIL_TEST_URL only to test
+// an explicitly configured loopback preview, never a production site.
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {Miniflare} from 'miniflare';
+const base=process.env.COUNCIL_TEST_URL||'http://127.0.0.1:5200';
+assert.equal(new URL(base).hostname,'127.0.0.1');
+const root=fileURLToPath(new URL('../',import.meta.url));
+let runtime;
+let dispatch=(url,options)=>fetch(url,options);
+if(!process.env.COUNCIL_TEST_URL){
+ const server=path.join(root,'dist/server');
+ async function modules(dir){return (await Promise.all((await readdir(dir,{withFileTypes:true})).map(async f=>f.isDirectory()?modules(path.join(dir,f.name)):/\.(m?js)$/.test(f.name)?[{type:'ESModule',path:path.join(dir,f.name),contents:await readFile(path.join(dir,f.name),'utf8')}]:[]))).flat();}
+ const all=await modules(server),entry=path.join(server,'index.js');all.sort((a,b)=>(a.path===entry?-1:b.path===entry?1:a.path.localeCompare(b.path)));
+ runtime=new Miniflare({modules:all,modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:{DB:'council-integration'},r2Buckets:{BUCKET:'council-integration'},bindings:{WORKSPACE_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_REPRESENTATIVES:'[{"email":"rep@example.invalid","name":"測試代表"}]'},serviceBindings:{ASSETS:{disk:{path:path.join(root,'dist/client'),writable:false}}}});
+ const database=await runtime.getD1Database('DB');
+ for(const file of (await readdir(path.join(root,'drizzle'))).filter(f=>f.endsWith('.sql')).sort())for(const sql of (await readFile(path.join(root,'drizzle',file),'utf8')).split(';').filter(s=>s.trim()))await database.prepare(sql).run();
+ // Serialize with the host's Request first so multipart boundaries are carried
+ // across Node's and Miniflare's separate FormData implementations.
+ dispatch=async(url,options)=>{const req=new Request(url,options);return runtime.dispatchFetch(url,{method:req.method,headers:Object.fromEntries(req.headers),body:['GET','HEAD'].includes(req.method)?undefined:await req.arrayBuffer(),redirect:'manual'});};
+}
+try {
+const users={owner:['qa-owner','author@example.invalid'],rep:['qa-rep','rep@example.invalid'],stranger:['qa-stranger','stranger@example.invalid'],member:['qa-member','member@example.invalid']};
+const headers=u=>u?{'oai-authenticated-user-id':users[u][0],'oai-authenticated-user-email':users[u][1]}:{};
+async function buffered(path,options){const r=await dispatch(base+path,{...options,signal:AbortSignal.timeout(15000)});return new Response(await r.arrayBuffer(),{status:r.status,headers:r.headers});}
+async function get(path,user){return buffered(path,{headers:headers(user),redirect:'manual'});}
+async function post(path,data,user,origin=base){return buffered(path,{method:'POST',headers:{...headers(user),Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)});}
+let state=await (await get('/api/council','owner')).json();
+if(state.setup)assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'測試管理員'},'owner')).status,200);
+for(const path of ['/','/public','/public/attendance','/api/reports?public=1','/api/attendance'])assert.equal((await get(path)).status,200,path);
+for(const path of ['/meeting','/approval','/personnel-data.js','/%70ersonnel-data.js','/index.html','/templates/minutes.docx','/api/council','/api/files','/api/reports','/api/access'])assert.equal((await get(path)).status,401,path);
+for(const path of ['/meeting','/personnel-data.js','/api/council','/api/reports','/api/access'])assert.equal((await get(path,'stranger')).status,403,path);
+assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'陌生人'},'stranger')).status,403);
+assert.equal((await get('/meeting','owner')).status,200);
+assert.equal((await get('/personnel-data.js','owner')).status,200);
+assert.equal((await post('/api/access',{email:users.rep[1],name:'測試代表',active:true},'owner')).status,200);
+assert.equal((await get('/meeting','rep')).status,403,'Representative role alone does not grant staff access');
+assert.equal((await get('/api/access','rep')).status,403);
+state=await (await get('/api/council','owner')).json();
+if(!state.workspace.invitations.some(x=>x.email===users.member[1])&&!state.workspace.members.some(x=>x.id===users.member[0]))assert.equal((await post('/api/council',{action:'invite',email:users.member[1],name:'測試議員',roles:['member'],revision:state.workspaceRevision},'owner')).status,200);
+assert.equal((await get('/approval','member')).status,200,'Invited user may accept their invitation');
+const pending=await (await get('/api/council','member')).json();
+if(pending.pending)assert.equal((await post('/api/council',{action:'join'},'member')).status,200);
+assert.equal((await get('/meeting','member')).status,200);
+const report={version:2,title:'測試回報',date:'2026-10-22',status:'草稿',cases:[],representatives:[{name:'測試代表',attendance:'全程'}],summary:'PUBLIC_SUMMARY',contactInfo:'PRIVATE_CONTACT',rightsSummary:'測試摘要'};
+assert.equal((await post('/api/reports',report,'rep','https://external.example')).status,403);
+const created=await post('/api/reports',report,'rep');assert.equal(created.status,200,await created.clone().text());const {id}=await created.json();
+const mine=await (await get('/api/reports','rep')).json();assert.ok(mine.some(x=>x.id===id));
+assert.ok(!(await (await get('/api/reports','owner')).json()).some(x=>x.id===id));
+assert.equal((await post('/api/reports',{...report,id},'owner')).status,403);
+let publicRows=await (await get('/api/reports?public=1')).json();assert.ok(!publicRows.some(x=>x.id===id));
+const published={...mine.find(x=>x.id===id),status:'已提交',name:'測試代表',filledDate:'2026-10-22',submitterConfirm:'測試代表',submitterDate:'2026-10-22',coConfirm:'無其他代表',publish:true,publishState:'已公開',visibility:'可公開',visibilityConfirmed:true,visibilityConfirmer:'測試代表',publisher:'測試代表',meetingType:'測試委員會',session:'測試一次',attendancePublic:true,attendanceConfirmed:true,attendanceConfirmer:'測試代表'};
+const saved=await post('/api/reports',published,'rep');assert.equal(saved.status,200,await saved.clone().text());
+publicRows=await (await get('/api/reports?public=1')).json();const summary=publicRows.find(x=>x.id===id);assert.equal(summary.summary,'PUBLIC_SUMMARY');assert.ok(!('contactInfo' in summary));assert.ok(!('files' in summary));
+assert.ok((await (await get('/api/attendance')).json()).confirmed>=1);
+const form=new FormData();form.append('file',new File(['LOCAL_PRIVATE_ATTACHMENT'],'測試資料.txt',{type:'text/plain'}));
+const upload=await dispatch(base+'/api/files',{method:'POST',headers:{...headers('rep'),Origin:base},body:form});assert.equal(upload.status,200);const file=await upload.json();
+assert.equal((await get('/api/files?id='+file.id,'rep')).status,200);assert.equal((await get('/api/files?id='+file.id,'owner')).status,404);
+assert.equal((await post('/api/access',{email:users.rep[1],name:'測試代表',active:false},'owner')).status,200);
+assert.equal((await get('/api/reports','rep')).status,403);assert.equal((await get('/api/files?id='+file.id,'rep')).status,403);
+console.log('PASS: built Worker public/private routes, setup authorization, invitations, report isolation, publication, attendance, attachment ownership and revocation. No external mail or Google writes.');
+} finally { await runtime?.dispose(); }

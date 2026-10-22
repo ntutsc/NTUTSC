@@ -1,0 +1,65 @@
+議會工作室｜會議六寶與電子印章簽核（簡易版 v16.0）
+新站：https://ntut-council-desk-20261022.caizongdai.chatgpt.site/
+文件簽核：https://ntut-council-desk-20261022.caizongdai.chatgpt.site/approval
+
+一、首次啟用
+以網站擁有者帳號登入，進入文件簽核並填寫管理員姓名建立工作區。
+「成員設定」只需登錄簽核人的姓名與本人登入 Email。對方開啟網站登入並接受邀請後，即可選為簽核人。
+網站入口開放瀏覽；填報、六寶、人事與簽核由系統核對個別帳號權限。代表授權與議會成員授權分開管理。
+一般文件不再固定要求程序主委與議長兩關，可自行選擇 1 至 6 位不同成員，依序簽核。
+
+二、六寶 PDF 或自行上傳，都可直接送簽
+六寶預覽 →「六寶 PDF，直接送蓋章」→ 選全部六寶或其中一份 → 產生 PDF 並選簽核人。
+全部六寶會合併為一份 PDF，勾選的原始會議資料另附。PDF 生成沿用 Google 版面轉換與原本的指定字型設定。
+Google 尚未設定時，可直接使用已下載的 PDF，在文件簽核頁按「上傳文件送簽」。
+不需重填 PDF 內容。只要文件名稱、簽核人；文件日期、字號、補充說明均選填，留空就不顯示。
+「只存草稿」不會送出；「確認送出簽核」會保存原檔並按指定順序送簽，不會寄出 Email。
+上傳中斷會保留已保存的草稿，可繼續保存；同一筆暫存文件不會重複建立。
+每件最多 12 個檔案，單檔 10 MB、合計 28 MB，保留原檔名與內容。
+
+三、本人電子印章與核章本
+簽核人登入 → 待我簽核 → 開啟文件 → 蓋章並同意。
+可上傳本人 PNG／JPEG／WebP 印章，或用本人登錄姓名產生印章。
+PDF 可翻頁，點選或拖曳位置，調整大小；手機也可使用。方向鍵可微調位置。
+印章顯示日期選填，使用日期選擇器，可取消顯示。系統另保存實際操作時間，不會因留白或自選日期而省略。
+核對後勾選本人同意，按「確認蓋章並同意」才完成核章。不替他人自動蓋章。
+原始 PDF 保持原樣；下載「核章 PDF」會在原頁加入電子章圖片，保留原文字、字型與圖表。
+所有格式都可簽核並下載「核章紀錄 PDF」。Word／簡報等非 PDF 原檔保持原樣，電子章保存在核章紀錄頁；要直接蓋在文件頁上，請先轉成 PDF 再上傳。
+每次核章綁定本人帳號、本版本全部檔案及雜湊；修改文件須重新送簽，舊版本與核章仍保留。
+這是帳號式電子印章紀錄，並非憑證式數位簽章。
+舊版逐關簽核、紙本憑據、會議認可與制度設定保留在「進階工作台」，舊件不會被轉成新流程。
+
+四、Google 雲端連線（新網址須另行設定）
+指定帳號仍為 ntut_sc@mail.ntut.edu.tw。
+舊站的密鑰與授權紀錄不會自動複製到新站；來源試算表與歸檔資料夾連結保留。
+在這個新站的 Sites 設定 → Environment variables 儲存下列項目；機密值不要貼在對話或程式碼。
+  GOOGLE_CLIENT_ID：既有 Google OAuth 網頁應用程式的用戶端 ID，勾選 Secret。
+  GOOGLE_CLIENT_SECRET：同一個 OAuth 應用程式的用戶端密鑰，勾選 Secret。
+  GOOGLE_TOKEN_ENCRYPTION_KEY：32 位元組亂數，以 Base64URL 表示，勾選 Secret；新站可使用新的金鑰。
+已設定的非機密項目：
+  GOOGLE_EXPECTED_ACCOUNT = ntut_sc@mail.ntut.edu.tw
+  GOOGLE_REDIRECT_URI = https://ntut-council-desk-20261022.caizongdai.chatgpt.site/
+在 Google Cloud 的同一個 OAuth 網頁用戶端，新增已授權的重新導向 URI：
+  https://ntut-council-desk-20261022.caizongdai.chatgpt.site/
+如需填寫已授權的 JavaScript 來源，使用：
+  https://ntut-council-desk-20261022.caizongdai.chatgpt.site
+設定完成後需重新部署套用，再於新站「六寶預覽」連結學校 Google 帳號。
+連線成功後，核對六寶、CC 與附件，再取消並重新勾選「會議資料已完成」才會實際歸檔寄出。
+
+五、既有資料
+兩個原站與其資料保持原狀：
+  https://ntut-meeting-studio-20261015.caizongdai.chatgpt.site/
+  https://ntut-council-edoc-2026.caizongdai.chatgpt.site/
+新站不會自動搬入舊站會議草稿、寄送歷史、Google 授權、成員、已簽核公文或附件。
+會議專案可以透過原站的「備份專案」下載，再到新站「匯入專案」接續。
+舊公文與簽核證據請繼續由原公文站查閱；本版沒有將既有核章冒充成新站核章的匯入功能。
+Google Drive 的原始檔案仍留在既有雲端資料夾，不因建立新站而搬移。
+
+六、維護
+原始碼：本資料夾。新站識別以 .openai/hosting.json 為準。
+資料：Cloudflare D1 保存簽核與雲端作業紀錄；R2 保存公文附件；草稿、影音及 PDF 字型仍存於各瀏覽器。
+安全檢查、會議功能與簽核流程測試：node --test tests/*.test.cjs tests/*.test.mjs
+隔離的本機整合測試：node tests/council-api.integration.mjs（限制 loopback，使用合成帳號）。
+型別檢查：node node_modules/typescript/bin/tsc --noEmit --incremental false
+正式建置：node build-cloud.mjs
+預覽與測試不會寄出真實郵件或為真實公文核章。
