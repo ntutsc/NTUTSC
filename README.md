@@ -40,6 +40,8 @@ npm run preview:built
 
 若既有本機資料庫由另一套遷移工具建立，不要重複套用所有舊遷移；改用新的測試狀態目錄，或只執行尚未套用的 SQL。正式資料由 Sites 部署流程管理。
 
+測試完整角色流程可執行 `node tests/workspace-built.integration.mjs`，它自行使用臨時資料庫。若要在開發頁面使用本機模擬登入，可在不提交的 `.dev.vars` 中設定 `WORKSPACE_ADMIN_EMAILS=["seedy@sites.test"]` 與 `REPORT_ADMIN_EMAILS=["seedy@sites.test"]`；這是本機 Sites 模擬帳號。正式環境只設定真實授權帳號，不能套用本機模擬設定。
+
 ## 部署、交接與資料
 
 - [部署說明](docs/DEPLOYMENT.md)：既有網址更新、設定項目、驗收與回復。

@@ -9,7 +9,7 @@
 ## 更新原網址
 
 1. 從 GitHub 取得已審閱的版本，確認 `npm ci`、`npm run typecheck`、`npm run build`、`npm test` 通過。
-2. 由擁有該 Sites 專案編輯權的帳號，在 Codex 連接 Sites，開啟此專案。可直接要求：「依這個儲存庫更新 `.openai/hosting.json` 指向的既有議會工作台，保留 DB、BUCKET 與公開入口，依 Sites 技能同步原始碼、打包並部署。」
+2. 由擁有該 Sites 專案編輯權的帳號，在 Codex 連接 Sites，另用一個資料夾開啟既有 Site 的託管來源。可直接要求：「先依 Sites 技能開啟既有 Site 的來源，再把這個 GitHub 版本的已審閱檔案同步到該來源，保留目標的 Git 歷史、`.openai/hosting.json`、DB、BUCKET 與公開入口，完成檢查、打包並部署。」
 3. Sites 工作流程會使用短效原始碼存取權，把同一份來源提交到平台原始碼服務；建置 `node build-cloud.mjs`，打包 `dist`，保存版本後部署。驗證的 commit、封存包與部署版本必須一致。
 4. 既有 owner-private 站先以私有發布流程更新，確認應用程式權限已部署後，再把整站入口設為 public。之後維持公開入口，內部功能由伺服器判斷權限。
 5. 記錄 GitHub commit、Sites 版本號、部署時間及結果網址。原始碼存取 token 只透過支援的 stdin 流程傳入，不存檔。
@@ -17,6 +17,14 @@
 `build-online.mjs --public` 產生 meeting 資產；`build-cloud.mjs` 再建置 Worker／SSR，補齊部署入口與資產綁定。請使用 `npm run build`，不要只跑框架 build。
 
 正式部署內容包含 `dist/.openai/drizzle` 的 SQL。0003 新增回報、附件索引、代表權限資料表，使用新增式遷移，不刪除既有簽核或 Google 資料。
+
+### GitHub 與 Sites 的來源資料夾
+
+GitHub 是正式維護與審閱的位置；Sites 另有自己的託管來源儲存庫。這兩份 Git 歷史不同，部署時保留兩個資料夾：一份 GitHub clone，一份透過 Sites 來源工作流程開啟的 checkout。
+
+只同步已審閱的程式、設定、模板與文件。不要複製 `.git`、`node_modules`、`.env*`（`.env.example` 除外）、`.dev.vars*`、`.wrangler`、`.sites-runtime`、`dist`、瀏覽器草稿或備份；目標 `.openai/hosting.json` 的專案識別與儲存綁定保留。檔案刪除也須按 GitHub 變更逐項同步並檢查差異。
+
+不要直接把 GitHub clone 當成既有 Sites 來源來執行來源同步，否則會因歷史分歧而停止。不得以強制推送處理歷史分歧。交付紀錄應同時記下 GitHub commit 與 Sites 來源 commit；它們內容對應，但 SHA 不同。
 
 ## 環境設定
 
