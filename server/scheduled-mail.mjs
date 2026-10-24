@@ -2,7 +2,7 @@ import {requireGoogleConnection,ensureSameOrigin,AppError,errorResponse} from '.
 import {dispatchInternals,handleGoogleDispatch,validatePreparedPdfs} from './google-dispatch.mjs';
 import {workspaceAccess} from './workspace-access.mjs';
 
-const LIMIT=29*1024*1024,WINDOW=20*60*1000,STALE=15*60*1000,MAX_WAIT=90*86400000;
+const LIMIT=29*1024*1024,WINDOW=90*60*1000,STALE=15*60*1000,MAX_WAIT=90*86400000;
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const bad=(code,message,status=400)=>{throw new AppError(code,message,status);};
 const changed=r=>Number(r?.meta?.changes??r?.changes??0)>0;
@@ -17,7 +17,7 @@ export function createScheduledMail(deps={}){
  async function runner(db,id){return db.prepare('SELECT last_tick FROM meeting_schedule_runner WHERE owner_id=?').bind(id).first();}
  async function find(db,id,who){return db.prepare('SELECT * FROM meeting_dispatch_schedules WHERE id=? AND owner_id=?').bind(id,who).first();}
  async function clean(env,row){try{const files=JSON.parse(row.files_json);for(const file of files)await env.BUCKET.delete(file.key);await env.DB.prepare('UPDATE meeting_dispatch_schedules SET files_json=? WHERE id=? AND owner_id=? AND status NOT IN (\'queued\',\'processing\')').bind('[]',row.id,row.owner_id).run();}catch{/* Keep keys so the next tick can finish cleanup. */}}
- async function list(request,env){const who=await owner(request,env),heartbeat=await runner(env.DB,who.id);const rows=await env.DB.prepare('SELECT * FROM meeting_dispatch_schedules WHERE owner_id=? ORDER BY created_at DESC LIMIT 100').bind(who.id).all();return {ok:true,ready:!!heartbeat&&now()-heartbeat.last_tick<WINDOW,lastRunAt:heartbeat?.last_tick||null,timeZone:'Asia/Taipei',checkEveryMinutes:5,items:rows.results.map(view)};}
+ async function list(request,env){const who=await owner(request,env),heartbeat=await runner(env.DB,who.id);const rows=await env.DB.prepare('SELECT * FROM meeting_dispatch_schedules WHERE owner_id=? ORDER BY created_at DESC LIMIT 100').bind(who.id).all();return {ok:true,ready:!!heartbeat&&now()-heartbeat.last_tick<WINDOW,lastRunAt:heartbeat?.last_tick||null,timeZone:'Asia/Taipei',checkEveryMinutes:60,items:rows.results.map(view)};}
  async function create(request,env,who){
   if(!env.BUCKET)bad('STORAGE_UNAVAILABLE','待寄附件儲存空間尚未就緒。',503);
   const context=await auth(request,env,{requiredScopes:['https://www.googleapis.com/auth/drive']});if(context.userId!==who.id)bad('SCHEDULE_OWNER_MISMATCH','請使用原承辦帳號建立排程。',403);
