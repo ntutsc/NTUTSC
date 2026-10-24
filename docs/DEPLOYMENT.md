@@ -43,6 +43,8 @@ GitHub 是正式維護與審閱的位置；Sites 另有自己的託管來源儲�
 
 Google 歸檔帳號固定為 `ntut_sc@mail.ntut.edu.tw`。需在 Google Cloud 開啟相關 API，建立網站 OAuth 用戶端、加入正式轉址，並依組織要求完成同意畫面／測試使用者設定。承辦人於 `/meeting` 的 Google 連接按鈕完成授權。
 
+Google 核准的 OAuth 回傳網址維持網站根網址 `/`，不可改為 `/meeting`。Worker 先核對議會成員資格，再處理帶有 state 及 code／error 的根網址回傳，不能把它交給私人靜態檔案查找。授權處理完成後才導回 `/meeting?google=connected` 或帶安全錯誤代碼的會議頁，顯示連線結果。
+
 換 GitHub 儲存庫不會自動更換 Google OAuth、Sites 擁有者或資料庫。每項權限需分別交接。
 
 ## 發布後驗收

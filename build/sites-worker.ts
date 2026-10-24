@@ -23,7 +23,9 @@ export default {
       } catch { return Response.json({error:'權限檢查暫時無法完成，請稍後重試。'}, {status:503,headers:{'Cache-Control':'private, no-store'}}); }
     }
     if (url.pathname.startsWith('/api/meeting-assets/')) return meetingAssetResponse(request,url.pathname.slice('/api/meeting-assets/'.length));
-    if (area === 'meeting' && !url.pathname.startsWith('/api/') && url.pathname !== '/meeting' && url.pathname !== '/meeting/' && url.pathname !== '/index.html') return meetingAssetResponse(request,url.pathname.slice(1));
+    // Google returns to the registered root URL. Its callback must reach the
+    // OAuth handler after membership checks instead of the private asset lookup.
+    if (!googleCallback && area === 'meeting' && !url.pathname.startsWith('/api/') && url.pathname !== '/meeting' && url.pathname !== '/meeting/' && url.pathname !== '/index.html') return meetingAssetResponse(request,url.pathname.slice(1));
     if (googleCallback || url.pathname === '/meeting' || url.pathname === '/meeting/' || url.pathname === '/index.html' || url.pathname.startsWith('/api/google/') || url.pathname.startsWith('/api/ai/')) {
       return (async () => {
         try {

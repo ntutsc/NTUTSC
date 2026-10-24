@@ -4,20 +4,24 @@ import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {Miniflare} from 'miniflare';
+import {Miniflare,createFetchMock} from 'miniflare';
 import ts from 'typescript';
 import vm from 'node:vm';
 const base=process.env.COUNCIL_TEST_URL||'http://127.0.0.1:5200';
 assert.equal(new URL(base).hostname,'127.0.0.1');
 const root=fileURLToPath(new URL('../',import.meta.url));
 const publication={};vm.runInNewContext(ts.transpile(await readFile(path.join(root,'app/report-publication.ts'),'utf8'),{module:ts.ModuleKind.CommonJS}),{exports:publication});
-let runtime;
+let runtime,outbound;
+const oauthOrigin='https://meeting.example.chatgpt.site';
 let dispatch=(url,options)=>fetch(url,options);
 if(!process.env.COUNCIL_TEST_URL){
  const server=path.join(root,'dist/server');
  async function modules(dir){return (await Promise.all((await readdir(dir,{withFileTypes:true})).map(async f=>f.isDirectory()?modules(path.join(dir,f.name)):/\.(m?js)$/.test(f.name)?[{type:'ESModule',path:path.join(dir,f.name),contents:await readFile(path.join(dir,f.name),'utf8')}]:[]))).flat();}
  const all=await modules(server),entry=path.join(server,'index.js');all.sort((a,b)=>(a.path===entry?-1:b.path===entry?1:a.path.localeCompare(b.path)));
- runtime=new Miniflare({modules:all,modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:{DB:'council-integration'},r2Buckets:{BUCKET:'council-integration'},bindings:{WORKSPACE_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_REPRESENTATIVES:'[{"email":"rep@example.invalid","name":"測試代表"}]'},serviceBindings:{ASSETS:{disk:{path:path.join(root,'dist/client'),writable:false}}}});
+ outbound=createFetchMock();outbound.disableNetConnect();
+ outbound.get('https://oauth2.googleapis.com').intercept({path:'/token',method:'POST'}).reply(200,JSON.stringify({access_token:'synthetic-access',refresh_token:'synthetic-refresh',token_type:'Bearer',expires_in:3600,scope:'openid email https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.metadata'}),{headers:{'content-type':'application/json'}});
+ outbound.get('https://openidconnect.googleapis.com').intercept({path:'/v1/userinfo',method:'GET'}).reply(200,JSON.stringify({email:'ntut_sc@mail.ntut.edu.tw',email_verified:true}),{headers:{'content-type':'application/json'}});
+ runtime=new Miniflare({modules:all,modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],fetchMock:outbound,d1Databases:{DB:'council-integration'},r2Buckets:{BUCKET:'council-integration'},bindings:{WORKSPACE_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_REPRESENTATIVES:'[{"email":"rep@example.invalid","name":"測試代表"}]',GOOGLE_CLIENT_ID:'synthetic.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'synthetic-secret',GOOGLE_REDIRECT_URI:oauthOrigin+'/',GOOGLE_TOKEN_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')},serviceBindings:{ASSETS:{disk:{path:path.join(root,'dist/client'),writable:false}}}});
  const database=await runtime.getD1Database('DB');
  for(const file of (await readdir(path.join(root,'drizzle'))).filter(f=>f.endsWith('.sql')).sort())for(const sql of (await readFile(path.join(root,'drizzle',file),'utf8')).split(';').filter(s=>s.trim()))await database.prepare(sql).run();
  // Serialize with the host's Request first so multipart boundaries are carried
@@ -40,6 +44,28 @@ assert.equal((await get('/meeting','owner')).status,200);
 assert.equal((await get('/personnel-data.js','owner')).status,200);
 const privateScript=await get('/api/meeting-assets/personnel-data.js','owner');assert.equal(privateScript.status,200);assert.match(await privateScript.text(),/MeetingPersonnelDirectory/);assert.match(privateScript.headers.get('cache-control'),/no-store/);
 assert.equal((await get('/api/meeting-assets/templates/minutes.docx','owner')).status,200);
+if(runtime){
+ // Exercise the complete deployed router, not just the Google module. Only
+ // synthetic credentials and intercepted provider responses are used here.
+ const oauthGet=(path,user='owner',cookie='')=>dispatch(oauthOrigin+path,{headers:{...headers(user),...(cookie?{cookie}:{})},redirect:'manual'});
+ assert.equal((await oauthGet('/api/google/connect',null)).status,401);
+ assert.equal((await oauthGet('/api/google/connect','stranger')).status,403);
+ async function beginOAuth(){const response=await oauthGet('/api/google/connect');assert.equal(response.status,303);const target=new URL(response.headers.get('location'));assert.equal(target.origin,'https://accounts.google.com');assert.equal(target.searchParams.get('redirect_uri'),oauthOrigin+'/');return {state:target.searchParams.get('state'),cookie:response.headers.get('set-cookie').split(';')[0]};}
+ const cancelled=await beginOAuth();
+ let result=await oauthGet('/?error=access_denied&state='+cancelled.state,'owner',cancelled.cookie);
+ assert.equal(result.status,303,'Root OAuth cancellation must not be served as an asset');
+ let location=new URL(result.headers.get('location'));assert.equal(location.pathname,'/meeting');assert.equal(location.searchParams.get('google_error'),'GOOGLE_AUTH_CANCELLED');
+ const flow=await beginOAuth(),callback='/?code=synthetic-code&state='+flow.state;
+ assert.equal((await oauthGet(callback,'stranger',flow.cookie)).status,403);
+ result=await oauthGet(callback,'owner',flow.cookie);
+ assert.equal(result.status,303,'Root OAuth success must reach the token exchange');
+ location=new URL(result.headers.get('location'));assert.equal(location.pathname,'/meeting');assert.equal(location.search,'?google=connected');assert.match(result.headers.get('set-cookie'),/Max-Age=0/);
+ assert.doesNotMatch(result.headers.get('location'),/synthetic|code=|state=/);
+ const connection=await(await oauthGet('/api/google/status')).json();assert.equal(connection.connected,true);assert.equal(connection.registryReady,true);assert.equal(connection.cloudReady,true);assert.equal(connection.historyReady,true);
+ result=await oauthGet(callback,'owner',flow.cookie);assert.equal(new URL(result.headers.get('location')).searchParams.get('google_error'),'OAUTH_STATE_INVALID');
+ result=await oauthGet('/api/google/callback?error=access_denied&state=invalid');assert.equal(result.status,303);assert.equal(new URL(result.headers.get('location')).pathname,'/meeting');
+ outbound.assertNoPendingInterceptors();
+}
 assert.equal((await get('/api/report-template','rep')).status,200,'Representatives can export their report without being council members');
 assert.equal((await get('/api/meeting-assets/personnel-data.js','rep')).status,403);
 assert.equal((await post('/api/access',{email:users.rep[1],name:'測試代表',active:true},'owner')).status,200);
@@ -74,5 +100,5 @@ const upload=await dispatch(base+'/api/files',{method:'POST',headers:{...headers
 assert.equal((await get('/api/files?id='+file.id,'rep')).status,200);assert.equal((await get('/api/files?id='+file.id,'owner')).status,404);
 assert.equal((await post('/api/access',{email:users.rep[1],name:'測試代表',active:false},'owner')).status,200);
 assert.equal((await get('/api/reports','rep')).status,403);assert.equal((await get('/api/files?id='+file.id,'rep')).status,403);
-console.log('PASS: built Worker public/private routes, setup authorization, invitations, report isolation, publication, attendance, attachment ownership and revocation. No external mail or Google writes.');
-} finally { await runtime?.dispose(); }
+console.log('PASS: built Worker public/private routes, Google OAuth root callback and cancellation, setup authorization, invitations, report isolation, publication, attendance, attachment ownership and revocation. No external mail or Google writes.');
+} finally { await runtime?.dispose(); await outbound?.close(); }

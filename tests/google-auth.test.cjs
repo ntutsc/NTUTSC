@@ -81,6 +81,7 @@ async function harness(options = {}) {
     async connected() {
       const flow = await this.begin();
       const result = await api.handleGoogleAuth(flow.callback(), env);
+      assert.equal(new URL(result.headers.get('location')).pathname, '/meeting');
       assert.equal(new URL(result.headers.get('location')).search, '?google=connected');
       return flow;
     },
@@ -88,6 +89,7 @@ async function harness(options = {}) {
 }
 
 function oauthError(response) {
+  assert.equal(new URL(response.headers.get('location')).pathname, '/meeting');
   return new URL(response.headers.get('location')).searchParams.get('google_error');
 }
 

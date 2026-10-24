@@ -135,7 +135,9 @@ function cookie(value = '') {
 }
 
 function redirect(request, parameters, clearCookie = true) {
-  const url = new URL('/', request.url);
+  // The Google-registered callback stays at /; the result belongs to the
+  // protected meeting tool, where the authorization notice is displayed.
+  const url = new URL('/meeting', request.url);
   for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
   return new Response(null, { status: 303, headers: { ...responseHeaders, location: url.href, ...(clearCookie ? { 'set-cookie': cookie() } : {}) } });
 }
