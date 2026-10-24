@@ -10,10 +10,13 @@ import { handleCloudPersonnel } from "../server/cloud-personnel.mjs";
 import { handleAIServices } from "../server/ai-services.mjs";
 import { privateArea, workspaceAccess, deniedResponse } from "../server/workspace-access.mjs";
 import { meetingAssetResponse } from "../server/meeting-assets.mjs";
+import {scheduledMail} from "../server/scheduled-mail.mjs";
+import {handleScheduleMcp} from "../server/schedule-mcp.mjs";
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
+    if(url.pathname==='/mcp')return handleScheduleMcp(request,env);
     const googleCallback = url.pathname === '/' && (url.searchParams.has('code') || url.searchParams.has('error')) && url.searchParams.has('state');
     const area = googleCallback ? 'meeting' : privateArea(url.pathname);
     if (area) {
@@ -37,7 +40,7 @@ export default {
             if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
             return new Response(request.method === 'HEAD' ? null : studioHTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } });
           }
-          const response = url.pathname.startsWith('/api/ai/') ? await handleAIServices(request) :
+          const response = url.pathname==='/api/google/schedules' ? await scheduledMail.handle(request,env) : url.pathname.startsWith('/api/ai/') ? await handleAIServices(request) :
             url.pathname.startsWith('/api/google/dispatch') || url.pathname === '/api/google/history' ? await handleGoogleDispatch(request, env) :
             url.pathname === '/api/google/pdf' ? await handleGooglePdf(request, env) :
             url.pathname.startsWith('/api/google/registry/') ? await handleMeetingRegistry(request, env) :

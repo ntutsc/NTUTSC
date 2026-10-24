@@ -44,6 +44,7 @@ npm run preview:built
 
 ## 部署、交接與資料
 
+- [排程寄送](docs/SCHEDULED-MAIL.md)：台灣時間、待寄快照、取消／改時間、雲端執行與失敗處理。
 - [部署說明](docs/DEPLOYMENT.md)：既有網址更新、設定項目、驗收與回復。
 - [交接維護](docs/HANDOVER.md)：換屆、帳號、管理員、Google 與例行維護。
 - [資料與搬移](docs/DATA.md)：資料位置、備份、跨網站身分差異。

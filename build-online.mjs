@@ -9,7 +9,7 @@ const serverAssets = process.argv.includes('--public');
 const output = path.join(root, serverAssets ? 'public' : 'dist');
 const assets = [...(serverAssets ? [] : ['index.html']), 'styles.css', 'app.js', 'document-paragraphs.js', 'core.js', 'documents.js', 'speech.js', 'speech-worker.js', 'stamps.js', 'template-rules.js', 'template-reference.js', 'native-docx.js', 'materials.js', 'materials.css', 'delivery.js', 'cloud-delivery.js', 'personnel-data.js', 'personnel.js', 'personnel-import.js', 'cloud-sources.js', 'form-choices.js', 'regulations-data.js', 'ai-polish.js', 'ai-polish-worker.js', 'assets/council-logo.jpg', 'reference-theme.css', 'vendor/jszip.min.js', 'vendor/JSZIP-LICENSE.txt'];
 const kinds = ['notice', 'signin', 'establishment', 'proposal', 'resolutions', 'minutes'];
-assets.push('council-bridge.js','workspace-integration.css','workspace-tools.js','ai-services.js','pdf-fonts.js','vendor/pdf-lib.min.js','vendor/PDF-LIB-LICENSE.md','vendor/fontkit.umd.min.js','vendor/FONTKIT-README.md');
+assets.push('council-bridge.js','workspace-integration.css','workspace-tools.js','ai-services.js','pdf-fonts.js','scheduled-delivery.js','vendor/pdf-lib.min.js','vendor/PDF-LIB-LICENSE.md','vendor/fontkit.umd.min.js','vendor/FONTKIT-README.md');
 assets.push('vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs','vendor/PDFJS-LICENSE.txt');
 assets.push('templates/council-report-base.docx');
 const brandFiles = ['ntut-student-union-banner.png','ntut-student-union-logo.png'];

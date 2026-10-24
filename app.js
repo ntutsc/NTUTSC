@@ -1223,7 +1223,23 @@
   }
   function workspaceBridge() {
     const busy=()=>!!(dispatchJob||recordJob||speechController||aiDraft?.busy);
-    return {getData:()=>snapshot(true),getDocumentData:documentData,approvalData(){flushResolutionSync();return cloneDeliveryData(documentData());},getConnection:()=>({...deliveryConnection}),connection:()=>refreshDeliveryConnection({force:true}),busy,notify:toast,download,docx:()=>MeetingNativeDocx.generate('all',documentData()),importPeople:async file=>{const result=await importPersonnel(file);if(!result)throw Error('人事資料同步未完成，請查看匯入訊息。');return result;},
+    return {getData:()=>snapshot(true),getDocumentData:documentData,approvalData(){flushResolutionSync();return cloneDeliveryData(documentData());},getConnection:()=>({...deliveryConnection}),connection:()=>refreshDeliveryConnection({force:true}),busy,notify:toast,download,docx:()=>MeetingNativeDocx.generate('all',documentData()),
+      async schedule(scheduledAt,requestId){
+        if(busy())throw Error('請先完成目前的工作，再建立排程。');
+        flushResolutionSync();
+        const data=cloneDeliveryData(documentData()),options={...cloneDeliveryData(deliveryOptions()),completed:true};
+        const plan=MeetingDelivery.createPlan(data,options);if(!plan.canPrepare)throw Error(plan.errors.join(' '));
+        const job={stage:'正在產生排程使用的六寶、PDF 與附件…'};dispatchJob=job;renderDeliveryPreview();
+        try{
+          await refreshDeliveryConnection({force:true,lookup:false});if(!deliveryConnection.canSend)throw Error('請先由承辦人連接指定 Google 帳號，再建立排程。');
+          let packaged=await MeetingDelivery.buildPackage(data,options);
+          if(!window.MeetingPDFFonts)throw Error('請先設定 PDF 指定字型。');
+          packaged=await MeetingPDFFonts.prepareDispatch(packaged,{onProgress:progress=>{job.stage=progress.message;renderDeliveryPreview();}});
+          job.stage='正在保存待寄資料；目前不會寄出。';renderDeliveryPreview();
+          return await MeetingScheduledDelivery.enqueue(packaged,scheduledAt,requestId);
+        }finally{dispatchJob=null;renderDeliveryPreview();}
+      },
+      importPeople:async file=>{const result=await importPersonnel(file);if(!result)throw Error('人事資料同步未完成，請查看匯入訊息。');return result;},
       getReferences:()=>state.referenceAgendas||[],setReferences(items){if(busy())throw Error('請先完成目前工作，再修改參考議程。');state.referenceAgendas=items.map(item=>({...item}));invalidateCompletion();renderRecordAI();saveSoon();},
       acceptDraft(result){if(busy())throw Error('請先完成目前工作。');flushResolutionSync();const draft=sanitizeRecordDraft({...result,sourceTranscript:state.transcript,context:recordContext(),originalMinutes:state.minutesText,resolutionSignature:recordResolutionSignature()});if(!draft||!draft.minutesText.trim())throw Error('整理結果或決議來源無法驗證，原文已保留。');state.aiRecordDraft=draft;$('aiRecordReviewed').checked=false;renderRecordAI();saveSoon();switchView('record');showRecordDraft();},
       reset(){if(busy())throw Error('請先完成或停止正在進行的工作，再清除目前會議。');const previous=snapshot(true),next=blank();next.sharedLinks=sanitizeSharedLinks(state.sharedLinks);next.cloudSources=sanitizeCloudSources(state.cloudSources);next.personnelDirectory=MeetingPersonnel.normalizeDirectory(state.personnelDirectory);next.deliveryContacts=state.deliveryContacts.map(item=>({...item}));next.dispatchHistory=sanitizeDispatchHistory(state.dispatchHistory);clearMedia();setProject(next);switchView('details');return previous;},
@@ -1239,6 +1255,7 @@
     personnelPicker=MeetingPersonnel.mount($('personnelPicker'),{directory:state.personnelDirectory,selected:state.personnelSelection,onChange:personnelChanged,onError:error=>toast(error.message||String(error),true)});
     renderAll(); bindEvents(); ready = true; $('app').inert = false;
     if(window.MeetingWorkspace)MeetingWorkspace.mount(workspaceBridge());
+    if(window.MeetingScheduledDelivery)MeetingScheduledDelivery.mount(workspaceBridge());
     if(window.MeetingCouncilBridge)MeetingCouncilBridge.mount(workspaceBridge());
     if(window.MeetingPDFFonts)MeetingPDFFonts.mount(workspaceBridge());
     if(window.MeetingAIServices)MeetingAIServices.mount(workspaceBridge());

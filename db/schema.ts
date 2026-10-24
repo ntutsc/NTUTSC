@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, primaryKey, unique } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, primaryKey, unique, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
+import {sql} from 'drizzle-orm';
 
 export const googleOauthStates = sqliteTable('google_oauth_states', {
   id: text('id').primaryKey(), userId: text('user_id').notNull(),
@@ -42,3 +43,7 @@ export const numbers=sqliteTable('document_numbers',{seq:integer('seq').primaryK
 export const reports=sqliteTable('reports',{id:text('id').primaryKey(),owner:text('owner').notNull(),data:text('data').notNull(),updated:text('updated').notNull()});
 export const reportFiles=sqliteTable('report_files',{id:text('id').primaryKey(),owner:text('owner').notNull(),objectKey:text('object_key').notNull(),name:text('name').notNull(),mime:text('mime').notNull(),size:text('size').notNull(),created:text('created').notNull()});
 export const reportAccess=sqliteTable('report_access',{email:text('email').primaryKey(),name:text('name').notNull(),state:text('state').notNull(),grantedBy:text('granted_by').notNull(),updated:text('updated').notNull()});
+export const meetingDispatchSchedules=sqliteTable('meeting_dispatch_schedules',{
+ id:text('id').primaryKey(),ownerId:text('owner_id').notNull(),ownerEmail:text('owner_email').notNull(),fingerprint:text('fingerprint').notNull(),scheduledAt:integer('scheduled_at').notNull(),status:text('status').notNull(),revision:integer('revision').notNull().default(1),manifestJson:text('manifest_json').notNull(),filesJson:text('files_json').notNull(),createdAt:integer('created_at').notNull(),updatedAt:integer('updated_at').notNull(),startedAt:integer('started_at'),sentAt:integer('sent_at'),errorCode:text('error_code'),messageId:text('message_id')
+},table=>[uniqueIndex('scheduled_mail_active_fingerprint').on(table.ownerId,table.fingerprint).where(sql`${table.status} IN ('queued','processing')`),index('scheduled_mail_due').on(table.ownerId,table.status,table.scheduledAt)]);
+export const meetingScheduleRunner=sqliteTable('meeting_schedule_runner',{ownerId:text('owner_id').primaryKey(),lastTick:integer('last_tick').notNull()});

@@ -34,6 +34,7 @@ const headers=u=>u?{'oai-authenticated-user-id':users[u][0],'oai-authenticated-u
 async function buffered(path,options){const r=await dispatch(base+path,{...options,signal:AbortSignal.timeout(15000)});return new Response(await r.arrayBuffer(),{status:r.status,headers:r.headers});}
 async function get(path,user){return buffered(path,{headers:headers(user),redirect:'manual'});}
 async function post(path,data,user,origin=base){return buffered(path,{method:'POST',headers:{...headers(user),Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)});}
+async function mcp(name,user){const response=await post('/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{}}},user);assert.equal(response.status,200);return response.json();}
 let state=await (await get('/api/council','owner')).json();
 if(state.setup)assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'測試管理員'},'owner')).status,200);
 for(const path of ['/','/public','/public/attendance','/api/reports?public=1','/api/attendance'])assert.equal((await get(path)).status,200,path);
@@ -41,6 +42,15 @@ for(const path of ['/meeting','/approval','/personnel-data.js','/%70ersonnel-dat
 for(const path of ['/meeting','/personnel-data.js','/api/meeting-assets/personnel-data.js','/api/report-template','/api/council','/api/reports','/api/access'])assert.equal((await get(path,'stranger')).status,403,path);
 assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'陌生人'},'stranger')).status,403);
 assert.equal((await get('/meeting','owner')).status,200);
+assert.equal((await get('/api/google/schedules')).status,401);
+assert.equal((await get('/api/google/schedules','stranger')).status,403);
+assert.equal((await mcp('process_scheduled_deliveries')).result.isError,true);
+assert.equal((await mcp('process_scheduled_deliveries','stranger')).result.isError,true);
+const emptyTick=await mcp('process_scheduled_deliveries','owner');assert.equal(JSON.parse(emptyTick.result.content[0].text).processed,0);
+const scheduleState=await(await get('/api/google/schedules','owner')).json();assert.equal(scheduleState.ready,true);assert.deepEqual(scheduleState.items,[]);
+const schedulerStatus=await mcp('scheduled_delivery_status','owner');assert.equal(JSON.parse(schedulerStatus.result.content[0].text).ready,true);
+assert.equal((await get('/api/meeting-assets/scheduled-delivery.js')).status,401);
+assert.equal((await get('/api/meeting-assets/scheduled-delivery.js','owner')).status,200);
 assert.equal((await get('/personnel-data.js','owner')).status,200);
 const privateScript=await get('/api/meeting-assets/personnel-data.js','owner');assert.equal(privateScript.status,200);assert.match(await privateScript.text(),/MeetingPersonnelDirectory/);assert.match(privateScript.headers.get('cache-control'),/no-store/);
 assert.equal((await get('/api/meeting-assets/templates/minutes.docx','owner')).status,200);

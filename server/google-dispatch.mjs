@@ -174,6 +174,17 @@ function receiptFiles(job, saved) {
   return [{ id: saved.receipt.jsonId, name: stem + '.json', type: 'application/json', blob: new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' }) }, { id: saved.receipt.htmlId, name: stem + '.html', type: 'text/html', blob: new Blob([html], { type: 'text/html' }) }];
 }
 
+export async function validatePreparedPdfs(manifest,preparedFiles,plan,check=checkPdfFonts,allowLegacy=false){
+ if(manifest.pdfFontPolicy===PDF_FONT_POLICY&&Array.isArray(manifest.preparedPdfs)&&manifest.preparedPdfs.length===6&&preparedFiles.length===6){
+  plan.preparedPdfs=[];
+  for(let index=0;index<6;index++){
+   const descriptor=manifest.preparedPdfs[index],blob=preparedFiles[index],source=plan.documents[index],name=source.name.replace(/\.docx$/i,'.pdf');
+   if(!descriptor||descriptor.name!==name||descriptor.type!==PDF||descriptor.sourceSha256!==source.sha256||!(blob instanceof Blob)||blob.size!==descriptor.size||blob.size>FILE_LIMIT||descriptor.sha256!==await sha256(await blob.arrayBuffer()))fail('INVALID_PREPARED_PDF','指定字型 PDF 與本次 Word 不符，尚未寄出。');
+   await check(blob);plan.preparedPdfs.push({blob,name});
+  }
+ }else if(!allowLegacy)fail('PDF_FONT_POLICY','請更新網站並設定「PDF 指定字型」，完成標楷體與 Times New Roman 的 PDF 後再寄送。');
+}
+
 /** Test dependencies are explicit; production uses only the server-side Google session. */
 export function createGoogleDispatcher(dependencies = {}) {
   const auth = dependencies.requireGoogleConnection || requireGoogleConnection, sameOrigin = dependencies.ensureSameOrigin || ensureSameOrigin;
@@ -446,15 +457,7 @@ export function createGoogleDispatcher(dependencies = {}) {
       const previousJob = await getJob(db, context.userId, plan.key);
       if (previousJob?.status === 'sent') return json({ ...jobView(previousJob), duplicate: true });
       const preparedFiles = form.getAll('pdfs');
-      if (manifest.pdfFontPolicy === PDF_FONT_POLICY && Array.isArray(manifest.preparedPdfs) && manifest.preparedPdfs.length === 6 && preparedFiles.length === 6) {
-        plan.preparedPdfs = [];
-        for (let index = 0; index < 6; index++) {
-          const descriptor = manifest.preparedPdfs[index], blob = preparedFiles[index], source = plan.documents[index], name = source.name.replace(/\.docx$/i, '.pdf');
-          if (!descriptor || descriptor.name !== name || descriptor.type !== PDF || descriptor.sourceSha256 !== source.sha256 || !(blob instanceof Blob) || blob.size !== descriptor.size || blob.size > FILE_LIMIT || descriptor.sha256 !== await sha256(await blob.arrayBuffer())) fail('INVALID_PREPARED_PDF', '指定字型 PDF 與本次 Word 不符，尚未寄出。');
-          await (dependencies.checkPdfFonts || checkPdfFonts)(blob);
-          plan.preparedPdfs.push({blob, name});
-        }
-      } else if (!dependencies.allowLegacyPdf) fail('PDF_FONT_POLICY', '請更新網站並設定「PDF 指定字型」，完成標楷體與 Times New Roman 的 PDF 後再寄送。');
+      await validatePreparedPdfs(manifest,preparedFiles,plan,dependencies.checkPdfFonts,dependencies.allowLegacyPdf);
       lockToken = random(); const stamp = now();
       const newSaved = { version: 2, meetingName: plan.meetingName, reference: plan.reference, subject: plan.subject, to: plan.recipients.to.length ? plan.recipients.to : [ACCOUNT], cc: plan.recipients.cc, documents: [], materials: [], deliveryMode: '', receipt: { status: 'pending', pendingWritten: false } };
       await db.prepare('INSERT OR IGNORE INTO meeting_dispatch_jobs (owner_id, fingerprint, status, plan_json, files_json, lock_token, lock_until, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(context.userId, plan.key, 'archiving', JSON.stringify(newSaved), '[]', lockToken, stamp + LEASE_MS, stamp, stamp).run();
