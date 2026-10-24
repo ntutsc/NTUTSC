@@ -44,6 +44,11 @@ assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'é™Œç”
 assert.equal((await get('/meeting','owner')).status,200);
 assert.equal((await get('/api/google/schedules')).status,401);
 assert.equal((await get('/api/google/schedules','stranger')).status,403);
+const checkDue={action:'check_due',confirm:true};
+assert.equal((await post('/api/google/schedules',checkDue)).status,401);
+assert.equal((await post('/api/google/schedules',checkDue,'stranger')).status,403);
+assert.equal((await post('/api/google/schedules',checkDue,'owner','https://other.example')).status,403);
+const browserTick=await post('/api/google/schedules',checkDue,'owner');assert.equal(browserTick.status,200);assert.equal((await browserTick.json()).processed,0);
 assert.equal((await mcp('process_scheduled_deliveries')).result.isError,true);
 assert.equal((await mcp('process_scheduled_deliveries','stranger')).result.isError,true);
 const emptyTick=await mcp('process_scheduled_deliveries','owner');assert.equal(JSON.parse(emptyTick.result.content[0].text).processed,0);
