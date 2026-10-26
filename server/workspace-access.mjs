@@ -27,7 +27,7 @@ export const privateAssets = new Set([
   'cloud-delivery.js', 'personnel-data.js', 'personnel.js', 'personnel-import.js',
   'cloud-sources.js', 'form-choices.js', 'regulations-data.js', 'ai-polish.js',
   'ai-polish-worker.js', 'council-bridge.js', 'workspace-tools.js', 'ai-services.js',
-  'pdf-fonts.js', 'scheduled-delivery.js',
+  'pdf-fonts.js', 'scheduled-delivery.js', 'council-meeting-bridge.js',
 ]);
 
 export function privateArea(pathname) {
@@ -37,6 +37,7 @@ export function privateArea(pathname) {
   const parts=[];for(const part of path.replace(/\\/g,'/').split('/')){if(part==='..')parts.pop();else if(part&&part!=='.')parts.push(part);}path='/'+parts.join('/');
   if (path === '/meeting' || path === '/index.html' || path.startsWith('/api/meeting-assets/') || path.startsWith('/api/google/') || path.startsWith('/api/ai/') || path.startsWith('/templates/') || privateAssets.has(path.slice(1))) return 'meeting';
   if (path === '/approval' || path.startsWith('/approval/') || path === '/api/council' || path === '/api/attachment') return 'approval';
+  if (path === '/council-meetings' || path.startsWith('/council-meetings/')) return 'council-records';
   return null;
 }
 

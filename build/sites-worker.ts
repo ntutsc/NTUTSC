@@ -12,11 +12,13 @@ import { privateArea, workspaceAccess, deniedResponse } from "../server/workspac
 import { meetingAssetResponse } from "../server/meeting-assets.mjs";
 import {scheduledMail} from "../server/scheduled-mail.mjs";
 import {handleScheduleMcp} from "../server/schedule-mcp.mjs";
+import {councilMeetings} from "../server/council-meetings.mjs";
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
     if(url.pathname==='/mcp')return handleScheduleMcp(request,env);
+    if(url.pathname==='/api/council-meeting-files'||url.pathname==='/api/council-meetings'||url.pathname.startsWith('/api/council-meetings/'))return councilMeetings.handle(request,env);
     const googleCallback = url.pathname === '/' && (url.searchParams.has('code') || url.searchParams.has('error')) && url.searchParams.has('state');
     const area = googleCallback ? 'meeting' : privateArea(url.pathname);
     if (area) {

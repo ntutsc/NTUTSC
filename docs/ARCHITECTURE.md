@@ -12,6 +12,8 @@
 | `index.html`、根目錄 UMD 模組 | 原六寶、影音、Word、附件、名冊與字型工具 |
 | `app/approval/`、`lib/council/` | PDF 電子章、簽核狀態機、角色、版本及完整性校驗 |
 | `server/google-*`、`server/meeting-registry.mjs` | Google 連接、歸檔寄送及字號預約 |
+| `app/council-meetings/`、`app/public/council/` | 議會會議內部管理與兩份公開投影 |
+| `server/council-meetings.mjs`、`lib/council-meeting*.mjs` | 草稿、匯入、原件、公開快照與逐人統計 |
 | `server/workspace-access.mjs` | 議會成員判斷、內部路徑與靜態資產保護 |
 | `build/sites-worker.ts` | 公開與內部請求分流；先授權再提供檔案 |
 | `db/schema.ts`、`drizzle/` | 資料結構與追加式 SQL 遷移 |
@@ -37,3 +39,5 @@ Sites 驗證訪客並注入可信身分標頭。登入只代表已確認帳號�
 簽核保存採修訂版本比對，競爭更新回傳 409；退回重編會建立新版本，不沿用舊核章。Google 寄送及字號預約保留既有識別、鎖定與不確定狀態，避免以重試造成重複寄送或重複核號。
 
 資料庫遷移依 `drizzle/meta/_journal.json` 與 SQL 順序追加。手工加入的遷移需同步檢查實際 schema；現有歷史包含手工 SQL，新增 migration 前先比對正式表結構，不可只憑舊快照生成破壞式變更。
+
+議會會議資料另存於 0005 新增的兩張表。摘要與實際出席分別確認並產生公開快照；草稿修改不變更公開快照。附件預設私有，只有摘要快照明確選取的檔案可匿名下載。個人出席率依每人的已確認應出席紀錄計算，待確認與衝突不列入分母。

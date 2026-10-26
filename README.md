@@ -10,7 +10,10 @@
 | --- | --- | --- |
 | `/` | 統一功能入口 | 公開 |
 | `/public` | 已確認發布的摘要與連結 | 公開 |
-| `/public/attendance` | 已確認、同意公開的代表出席統計 | 公開 |
+| `/public/attendance` | 已確認、同意公開的代表個人出席率 | 公開 |
+| `/public/council` | 議會會議摘要與確認公開的附件 | 公開 |
+| `/public/council/attendance` | 議會人員的個人出席率 | 公開 |
+| `/council-meetings` | 六寶／歷屆匯入、雲端會議、公開確認與出席核對 | 有效議會成員；建立者／管理員可修改 |
 | `/report` | 回報、通知信解析、逐案追蹤、Word、附件歸檔包 | 授權代表 |
 | `/report/access` | 授予／撤銷填報資格 | 填報管理員 |
 | `/meeting` | 六寶、逐字稿、Word／PDF、人事、Google 歸檔及寄送 | 有效議會成員／指定管理員 |
@@ -44,6 +47,7 @@ npm run preview:built
 
 ## 部署、交接與資料
 
+- [議會會議與個人出席率](docs/COUNCIL-MEETINGS.md)：六寶／歷屆匯入、分別公開、逐人計算與備份範圍。
 - [排程寄送](docs/SCHEDULED-MAIL.md)：台灣時間、待寄快照、取消／改時間、雲端執行與失敗處理。
 - [部署說明](docs/DEPLOYMENT.md)：既有網址更新、設定項目、驗收與回復。
 - [交接維護](docs/HANDOVER.md)：換屆、帳號、管理員、Google 與例行維護。

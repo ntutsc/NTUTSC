@@ -1256,6 +1256,7 @@
     renderAll(); bindEvents(); ready = true; $('app').inert = false;
     if(window.MeetingWorkspace)MeetingWorkspace.mount(workspaceBridge());
     if(window.MeetingScheduledDelivery)MeetingScheduledDelivery.mount(workspaceBridge());
+    if(window.MeetingCouncilRecords)MeetingCouncilRecords.mount(workspaceBridge());
     if(window.MeetingCouncilBridge)MeetingCouncilBridge.mount(workspaceBridge());
     if(window.MeetingPDFFonts)MeetingPDFFonts.mount(workspaceBridge());
     if(window.MeetingAIServices)MeetingAIServices.mount(workspaceBridge());

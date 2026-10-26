@@ -56,6 +56,21 @@ const scheduleState=await(await get('/api/google/schedules','owner')).json();ass
 const schedulerStatus=await mcp('scheduled_delivery_status','owner');assert.equal(JSON.parse(schedulerStatus.result.content[0].text).ready,true);
 assert.equal((await get('/api/meeting-assets/scheduled-delivery.js')).status,401);
 assert.equal((await get('/api/meeting-assets/scheduled-delivery.js','owner')).status,200);
+// Council meeting publication is separate from school representative reports.
+for(const path of ['/public/council','/public/council/attendance','/api/council-meetings/public','/api/council-meetings/attendance'])assert.equal((await get(path)).status,200,path);
+for(const path of ['/council-meetings','/api/council-meetings','/api/meeting-assets/council-meeting-bridge.js']){assert.equal((await get(path)).status,401,path);assert.equal((await get(path,'stranger')).status,403,path);}
+const councilDraft={title:'完整 Worker 議會會議',date:'2026-10-27',term:'測試屆次',committee:'議會',summary:'公開摘要',notes:'PRIVATE_COUNCIL_MINUTES',attendance:[{personId:'PRIVATE_SCHOOL_ID',name:'測試議員',role:'議員',status:'出席',counted:true}]};
+let councilResult=await post('/api/council-meetings',{action:'save',data:councilDraft},'owner');assert.equal(councilResult.status,201);const councilId=(await councilResult.json()).id;
+assert.equal((await post('/api/council-meetings',{action:'save',data:councilDraft},'stranger')).status,403);
+assert.deepEqual(await(await get('/api/council-meetings/public')).json(),[]);
+const councilPublish=(action,revision,extra={})=>post('/api/council-meetings',{action,id:councilId,revision,confirm:true,confirmer:'測試承辦',privacyConfirmed:true,publicFileIds:[],...extra},'owner');
+assert.equal((await councilPublish('publish',1,{privacyConfirmed:false})).status,400);
+assert.equal((await councilPublish('publish',1)).status,200);
+assert.equal((await councilPublish('publish_attendance',1)).status,409);
+assert.equal((await councilPublish('publish_attendance',2)).status,200);
+const councilPublic=await(await get('/api/council-meetings/public')).text(),councilAttendance=await(await get('/api/council-meetings/attendance')).text();assert.ok(!councilPublic.includes('PRIVATE_'));assert.ok(!councilAttendance.includes('PRIVATE_'));assert.equal(JSON.parse(councilAttendance).confirmed,1);
+assert.equal((await councilPublish('withdraw',3)).status,200);assert.deepEqual(await(await get('/api/council-meetings/public')).json(),[]);assert.equal((await(await get('/api/council-meetings/attendance')).json()).sessions,1);
+assert.equal((await councilPublish('withdraw_attendance',4)).status,200);assert.equal((await(await get('/api/council-meetings/attendance')).json()).sessions,0);
 assert.equal((await get('/personnel-data.js','owner')).status,200);
 const privateScript=await get('/api/meeting-assets/personnel-data.js','owner');assert.equal(privateScript.status,200);assert.match(await privateScript.text(),/MeetingPersonnelDirectory/);assert.match(privateScript.headers.get('cache-control'),/no-store/);
 assert.equal((await get('/api/meeting-assets/templates/minutes.docx','owner')).status,200);
