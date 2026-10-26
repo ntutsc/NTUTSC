@@ -185,6 +185,17 @@
       for (const tag of ['sz', 'szCs']) setAttr(ensure(rpr, 'w', tag), 'w', 'val', size);
     }
   }
+  function preserveTableLayout(root) {
+    // Automatic layout lets a long URL in one row steal the label columns
+    // throughout the form. Retain the template grid instead of fitting content.
+    for (const table of children(find(root, 'w:body'), 'w', 'tbl')) {
+      setAttr(ensure(ensure(table, 'w', 'tblPr', true), 'w', 'tblLayout'), 'w', 'type', 'fixed');
+      for (const cell of descendants(table, 'w', 'tc')) {
+        children(find(cell, 'w:tcPr'), 'w', 'noWrap').forEach(remove);
+        for (const paragraph of children(cell, 'w', 'p')) setAttr(ensure(ensure(paragraph, 'w', 'pPr', true), 'w', 'wordWrap'), 'w', 'val', '1');
+      }
+    }
+  }
   function appendDocumentParagraphs(cell, exemplar, value, baseLevel = 0) {
     for (const record of global.MeetingParagraphs.parse(text(value), { baseLevel })) {
       const p = exemplar.cloneNode(true); setParagraph(p, record.formattedText); const ppr = find(p, 'w:pPr');
@@ -255,6 +266,7 @@
       while (rows(table).length - 1 < people.length) table.appendChild(exemplar.cloneNode(true));
       ensure(ensure(rows(table)[0], 'w', 'trPr', true), 'w', 'tblHeader');
       rows(table).slice(1).forEach((row, i) => {
+        ensure(ensure(row, 'w', 'trPr', true), 'w', 'cantSplit');
         const p = people[i] || {}, note = p.name ? [categoryLabel(p), field(p, 'role', 'unit')].filter(Boolean).join('、') : '';
         const values = [String(i + 1), field(p, 'className', 'class'), field(p, 'studentId', 'studentID', 'idNumber'), field(p, 'name'), '：', '', note];
         cells(row).forEach((cell, j) => setCell(cell, values[j]));
@@ -486,7 +498,7 @@
     const zip = await global.JSZip.loadAsync(await templateBytes(kind));
     const root = parseXml(await zip.file('word/document.xml').async('string'));
     await repeatRealHeader(zip, root, data); const signatures = fill(root, kind, data);
-    normalizeBodyTypography(root, kind); await addStamps(zip, root, kind, data, signatures); zip.file('word/document.xml', xmlBytes(root), { date: FIXED_DATE, createFolders: false });
+    normalizeBodyTypography(root, kind); preserveTableLayout(root); await addStamps(zip, root, kind, data, signatures); zip.file('word/document.xml', xmlBytes(root), { date: FIXED_DATE, createFolders: false });
     await enforceTypeface(zip);
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
   }

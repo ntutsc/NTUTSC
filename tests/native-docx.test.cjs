@@ -142,6 +142,21 @@ const direct = (element, name) => Array.from(element.childNodes).filter(node => 
 const bodyTable = doc => direct(direct(doc.documentElement, 'body')[0], 'tbl')[0];
 const cellAt = (table, row, col) => direct(direct(table, 'tr')[row], 'tc')[col];
 
+test('long links and rosters cannot resize any retained form column or split a sign-in record', async()=>{
+  const {api,context}=environment();
+  for(const kind of TYPES){
+    const data={...sample(),discussion:'https://example.test/'+('LongUnbrokenReference'.repeat(20))};
+    const doc=await documentOf(api,kind,data),original=new context.DOMParser().parseFromString(await(await JSZip.loadAsync(fs.readFileSync(path.join(__dirname,'../templates/'+kind+'.docx')))).file('word/document.xml').async('string'),'application/xml');
+    const tables=direct(direct(doc.documentElement,'body')[0],'tbl'),oldTables=direct(direct(original.documentElement,'body')[0],'tbl');
+    for(let i=0;i<tables.length;i++){
+      const pr=direct(tables[i],'tblPr')[0];assert.equal(direct(pr,'tblLayout')[0].getAttributeNS(W,'type'),'fixed',kind);
+      assert.equal(direct(tables[i],'tblGrid')[0].toString(),direct(oldTables[i],'tblGrid')[0].toString(),kind+': exact original column grid');
+      assert.equal(direct(pr,'tblW')[0].toString(),direct(direct(oldTables[i],'tblPr')[0],'tblW')[0].toString(),kind+': exact original table width');
+    }
+    if(kind==='signin')for(const row of direct(tables[1],'tr').slice(1))assert.equal(direct(direct(row,'trPr')[0],'cantSplit').length,1);
+  }
+});
+
 test('all six Word packages bind real default, first and even page headers to the retained populated header', async () => {
   const { api, context } = environment();
   const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
