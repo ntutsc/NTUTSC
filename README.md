@@ -10,6 +10,8 @@
 | --- | --- | --- |
 | `/` | 統一功能入口 | 公開 |
 | `/public` | 已確認發布的摘要與連結 | 公開 |
+| `/public/representatives` | 學生代表公開聯絡信箱、電話及其他聯絡方式 | 公開 |
+| `/report/contact` | 維護本人的公開聯絡方式 | 授權代表；管理員可管理全部有效代表 |
 | `/public/attendance` | 已確認、同意公開的代表個人出席率 | 公開 |
 | `/public/council` | 議會會議摘要與確認公開的附件 | 公開 |
 | `/public/council/attendance` | 議會人員的個人出席率 | 公開 |
@@ -47,6 +49,7 @@ npm run preview:built
 
 ## 部署、交接與資料
 
+- [學生代表聯絡方式](docs/REPRESENTATIVE-CONTACTS.md)：公開聯絡頁、本人／管理員維護與停用後移除。
 - [議會會議與個人出席率](docs/COUNCIL-MEETINGS.md)：六寶／歷屆匯入、分別公開、逐人計算與備份範圍。
 - [排程寄送](docs/SCHEDULED-MAIL.md)：台灣時間、待寄快照、取消／改時間、雲端執行與失敗處理。
 - [部署說明](docs/DEPLOYMENT.md)：既有網址更新、設定項目、驗收與回復。

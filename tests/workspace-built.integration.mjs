@@ -128,7 +128,29 @@ assert.ok((await (await get('/api/reports?public=1')).json()).some(x=>x.id===id)
 const form=new FormData();form.append('file',new File(['LOCAL_PRIVATE_ATTACHMENT'],'測試資料.txt',{type:'text/plain'}));
 const upload=await dispatch(base+'/api/files',{method:'POST',headers:{...headers('rep'),Origin:base},body:form});assert.equal(upload.status,200);const file=await upload.json();
 assert.equal((await get('/api/files?id='+file.id,'rep')).status,200);assert.equal((await get('/api/files?id='+file.id,'owner')).status,404);
+// Public contact methods are distinct from login accounts and never grant report access.
+assert.equal((await get('/public/representatives')).status,200);
+assert.equal((await get('/api/representative-contacts')).status,401);
+assert.equal((await get('/api/representative-contacts','stranger')).status,403);
+let contactPublic=await(await get('/api/representative-contacts?public=1')).text();assert.ok(!contactPublic.includes(users.rep[1]));
+const contact={role:'測試學生代表',contactEmail:'public-contact@example.invalid',phone:'02-1234-5678',otherContact:'LINE：synthetic-contact',email:'PRIVATE_LOGIN',studentId:'PRIVATE_STUDENT_ID'};
+const contactSave=(revision,who='rep',patch={},origin=base)=>post('/api/representative-contacts',{email:users.rep[1],revision,contact,...patch},who,origin);
+assert.equal((await contactSave(0,null)).status,401);
+assert.equal((await contactSave(0,'stranger')).status,403);
+assert.equal((await contactSave(0,'rep',{},'https://other.example')).status,403);
+assert.equal((await contactSave(0,'rep',{email:users.owner[1]})).status,403);
+assert.equal((await contactSave(0,'owner',{email:'unknown@example.invalid'})).status,403);
+assert.equal((await contactSave(0,'rep',{contact:{contactEmail:'invalid'}})).status,400);
+assert.equal((await contactSave(0)).status,200);
+const ownContact=await(await get('/api/representative-contacts','rep')).json();assert.equal(ownContact.profiles.length,1);assert.equal(ownContact.profiles[0].email,users.rep[1]);assert.equal(ownContact.profiles[0].revision,1);
+assert.equal((await contactSave(0)).status,409);
+assert.equal((await contactSave(1,'owner')).status,200);
+contactPublic=await(await get('/api/representative-contacts?public=1')).text();assert.ok(contactPublic.includes('public-contact@example.invalid'));assert.ok(contactPublic.includes('synthetic-contact'));assert.ok(!contactPublic.includes(users.rep[1]));assert.ok(!contactPublic.includes('PRIVATE_'));assert.ok(!contactPublic.includes('revision'));
+assert.equal((await contactSave(2,'rep',{contact:{}})).status,200);assert.ok(!(await(await get('/api/representative-contacts?public=1')).text()).includes('public-contact@example.invalid'));
+assert.equal((await contactSave(3)).status,200);
 assert.equal((await post('/api/access',{email:users.rep[1],name:'測試代表',active:false},'owner')).status,200);
+assert.equal((await get('/api/representative-contacts','rep')).status,403);
+assert.ok(!(await(await get('/api/representative-contacts?public=1')).text()).includes('public-contact@example.invalid'));
 assert.equal((await get('/api/reports','rep')).status,403);assert.equal((await get('/api/files?id='+file.id,'rep')).status,403);
 console.log('PASS: built Worker public/private routes, Google OAuth root callback and cancellation, setup authorization, invitations, report isolation, publication, attendance, attachment ownership and revocation. No external mail or Google writes.');
 } finally { await runtime?.dispose(); await outbound?.close(); }

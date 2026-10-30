@@ -1,0 +1,12 @@
+'use client';
+import {useEffect,useState,useRef} from 'react';
+import './contacts.css';
+type Contact={name:string;role:string;contactEmail:string;phone:string;otherContact:string;updated:string};
+export default function RepresentativeDirectory(){
+ const [people,setPeople]=useState<Contact[]>([]),[query,setQuery]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState(''),sequence=useRef(0);
+ async function refresh(){const current=++sequence.current;setLoading(true);setError('');try{const r=await fetch('/api/representative-contacts?public=1',{cache:'no-store'});if(!r.ok)throw Error('聯絡名單暫時無法讀取，請稍後重試。');const result:Contact[]=await r.json();if(current===sequence.current)setPeople(result);}catch(e:any){if(current===sequence.current)setError(e.message);}finally{if(current===sequence.current)setLoading(false);}}
+ useEffect(()=>{setQuery(new URLSearchParams(window.location.search).get('name')||'');refresh();},[]);
+ const filtered=people.filter(p=>[p.name,p.role].join(' ').includes(query.trim()));
+ return <><div className="public-intro"><span>公開聯絡資訊 · 免登入</span><a href="/public/attendance">代表個人出席率 →</a><a href="/report/contact">代表維護自己的聯絡方式 ↗</a></div><div className="public-controls"><label className="field"><span>搜尋代表姓名或單位</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="輸入代表姓名或職稱"/></label><button disabled={loading} onClick={refresh}>重新整理</button></div>{error&&<p className="message" role="alert">{error}{!!people.length&&'（保留上次成功讀取資料）'}</p>}{loading&&<p role="status">正在讀取聯絡名單…</p>}
+ <div className="publicgrid representative-directory">{filtered.map((p,i)=><article className="card" key={p.name+'|'+i}><div className="cardheading"><div><h2>{p.name}</h2>{p.role&&<p>{p.role}</p>}</div></div>{p.contactEmail&&<p>聯絡信箱：<a href={'mailto:'+encodeURIComponent(p.contactEmail)}>{p.contactEmail}</a></p>}{p.phone&&<p>聯絡電話：{/^[+\d ()-]{5,80}$/.test(p.phone)?<a href={'tel:'+p.phone.replace(/[ ()-]/g,'')}>{p.phone}</a>:p.phone}</p>}{p.otherContact&&<div><b>其他聯絡方式</b><p className="preserve">{p.otherContact}</p></div>}{!p.contactEmail&&!p.phone&&!p.otherContact&&<p>尚未提供公開聯絡方式。</p>}{p.updated&&<p className="hint">最後更新：{new Date(p.updated).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'})}</p>}</article>)}{!filtered.length&&!loading&&!error&&<section className="card empty"><h2>{query?'沒有符合的學生代表':'尚無有效代表聯絡名單'}</h2><p>{query?'請調整搜尋條件。':'授權代表建立後，可由本人或管理員維護聯絡方式。'}</p></section>}</div></>;
+}
