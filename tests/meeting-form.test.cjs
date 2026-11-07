@@ -35,6 +35,18 @@ test('legacy copy categories migrate without losing contact details or joining a
  const once=JSON.stringify(s);form.upgrade(s);assert.equal(JSON.stringify(s),once);
 });
 
+test('legacy registered raw issue numbers gain the full prefix, while custom numbers remain intact',()=>{
+ const legacy={reference:'SC-220021',issueNumber:'SC-220021',meetingCompleted:true,minutesReviewed:true};
+ form.upgrade(legacy);assert.equal(legacy.issueNumber,'北科大學字第 SC-220021 號');assert.equal(legacy.meetingCompleted,false);assert.equal(legacy.minutesReviewed,false);
+ const custom={reference:'SC-220021',issueNumber:'另案字號'};form.upgrade(custom);assert.equal(custom.issueNumber,'另案字號');
+});
+
+test('personnel picker keeps names and units without appending repeated job titles',()=>{
+ const personnel=require('../personnel.js'),directory=personnel.normalizeDirectory([{id:'short-name',name:'測試甲',unit:'學生議會',role:'議長',positions:[{unit:'學生議會',role:'議長'},{unit:'法制委員會',role:'委員'}]}]);
+ const html=personnel.renderList(directory,[]);assert.match(html,/>測試甲<\/strong>/);assert.match(html,/學生議會、法制委員會/);assert.doesNotMatch(html,/議長|委員；/);
+ assert.ok(personnel.filterDirectory(directory,{query:'議長'}).length,'Job titles remain searchable in the original directory');
+});
+
 test('individual rows serialize to formal Chinese numbering, with children resetting at each parent',()=>{
  const output=form.serialize([{level:0,text:'主席致詞'},{level:1,text:'報告'},{level:2,text:'工作進度'},{level:3,text:'確認附件\n補充來源'},{level:0,text:'討論'},{level:1,text:'第二案'}]);
  assert.equal(output,'壹、主席致詞\n一、報告\n(一)工作進度\n1.確認附件\n  補充來源\n貳、討論\n一、第二案');

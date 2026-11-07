@@ -10,6 +10,7 @@
  function issueNumber(data){return text(data.issueNumber)||automaticIssueNumber(data.reference||data.documentNo||data.meetingCode||data.referenceNo);}
  function automaticIssueNumber(reference){return text(reference)?'北科大學字第 '+text(reference)+' 號':'北科大學字';}
  function upgrade(state){
+  if(text(state.reference)&&text(state.issueNumber)===text(state.reference)){state.issueNumber=automaticIssueNumber(state.reference);state.meetingCompleted=false;state.minutesReviewed=false;}
   const copies=names(state.copyRecipients),people=Array.isArray(state.participants)?state.participants:[],oldCopies=Array.isArray(state.copyPeople)?state.copyPeople:[];
   state.copyPeople=[...oldCopies,...people.filter(isCopyOnly)].filter((p,i,a)=>p&&text(p.name)&&a.findIndex(q=>q?.name===p.name&&q?.directoryId===p.directoryId)===i).map(p=>({...p,category:'copy'}));
   for(const p of people)if(isCopy(p)&&!copies.includes(p.name))copies.push(p.name);
