@@ -2,6 +2,8 @@
 
 整合校級會議資訊公開、代表回報、出席統計、會議六寶、影音紀錄、人事名冊與電子簽核。維護者應從此專案的原始碼及文件接續工作，不需要重讀產生網站的對話。
 
+六寶提供簡化姓名選單、獨立副本、逐項大綱與提案、年度／發文字號及名單帶入。操作與相容性說明見 `docs/HANDOVER.md`；最近檢查結果與限制見 `docs/VERIFICATION.md`。
+
 正式網址：https://ntut-council-desk-20261022.caizongdai.chatgpt.site/
 
 程式碼接手位置：`ntutsc/NTUTSC`（以擁有者最後確認的私有儲存庫為準）。專案套件名稱為 `ntut-council-workspace`。

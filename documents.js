@@ -1,9 +1,9 @@
 (function (root, factory) {
   'use strict';
-  var api = factory(typeof module === 'object' && module.exports ? require('./document-paragraphs.js') : root.MeetingParagraphs);
+  var api = factory(typeof module === 'object' && module.exports ? require('./document-paragraphs.js') : root.MeetingParagraphs, typeof module === 'object' && module.exports ? require('./meeting-form.js') : root.MeetingForm);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.MeetingDocuments = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Paragraphs) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Paragraphs, Form) {
   'use strict';
   // Local originals control the design. Their red callouts are editing instructions.
   var types = [
@@ -40,7 +40,7 @@
     .meeting-document p { margin: 0; }
     .meeting-document table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 0; font: inherit; background: transparent; }
     .meeting-document td, .meeting-document th { border: .3mm solid #000; padding: 1.5mm 2mm; vertical-align: middle; text-align: center; font-weight: normal; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .meeting-document .doc-table { border: .8mm double #000; }
+    .meeting-document .doc-table { border: 2.25pt solid #000; }
     .meeting-document .doc-table .field-label { width: 20%; }
     .meeting-document .doc-table .field-value { text-align: left; }
     .meeting-document .doc-table tr { height: 10mm; }
@@ -55,6 +55,7 @@
     .meeting-document .notice-recipient { font-size: 18pt; margin: 4mm 0 8mm; }
     .meeting-document .notice-issue { font-size: 10pt; line-height: 1.9; margin-bottom: 7mm; }
     .meeting-document .notice-details { font-size: 14pt; line-height: 1.5; }
+    .meeting-document .notice-details { border:2.25pt solid #000; }
     .meeting-document .notice-details th, .meeting-document .notice-details td { border: none; padding: 1mm 0; text-align: left; vertical-align: top; }
     .meeting-document .notice-details th { width: 26mm; font-weight: bold; white-space: nowrap; }
     .meeting-document .notice-notes { font-size: 14pt; margin-left: 11mm; line-height: 1.75; padding-left: 16mm; list-style: cjk-ideographic; }
@@ -88,7 +89,7 @@
     .meeting-document .cosigners-with-stamps { min-height: 25mm; padding-top: 18mm; }
     .meeting-document .cosigner-stamps { position: absolute; left: 0; right: 0; top: 0; height: 18mm; display: flex; pointer-events: none; }
     .meeting-document .cosigner-stamp-anchor { position: relative; width: 33.333333%; height: 100%; }
-    .meeting-document .minutes-table { border: .3mm solid #000; }
+    .meeting-document .minutes-table { border: 2.25pt solid #000; }
     .meeting-document .minutes-table .minutes-meta td { text-align: left; padding: .5mm 2mm; height: 6.5mm; }
     .meeting-document .minutes-content { text-align: left; vertical-align: top; padding: 1mm 2mm; }
     .meeting-document .minutes-body { min-height: 140mm; white-space: pre-wrap; line-height: 1.5; }
@@ -140,14 +141,14 @@
     return category === 'custom' || category === '自訂' ? string(p.customCategory) || '自訂身分' : category === 'present_copy' || category === '出席及副本' ? '出席及副本' : /列席|observer/i.test(category) ? '列席' : '';
   }
   function invited(data, observer) {
-    var roster = people(data).filter(function (p) { return /列席|observer/i.test(string(p.category)) === observer; });
+    var roster = people(data).filter(function (p) { return !/^(copy|副本)$/i.test(string(p.category)) && /列席|observer/i.test(string(p.category)) === observer; });
     var seen = new Set(), result = [];
     roster.forEach(function (p) { var name = string(p.name); if (!seen.has(name)) { seen.add(name); result.push((string(p.category) === 'custom' || string(p.category) === '自訂' ? '（' + personCategory(p) + '）' : '') + name); } });
     names(observer ? data.observers : data.attendees).split(/[\r\n,，、;；]+/).map(string).filter(Boolean).forEach(function (name) { if (!seen.has(name)) { seen.add(name); result.push(name); } });
     return result.join('、');
   }
   function copyNames(data) {
-    var entries = (Array.isArray(data.participants) ? data.participants : []).filter(function (p) { return p && /^(?:copy|副本|副本人員|cc|present_copy|出席及副本)$/i.test(string(p.category)); }).map(function (p) { return string(p.name); });
+    var entries = (Array.isArray(data.participants) ? data.participants : []).filter(function (p) { return p && (p.copy===true || /^(?:copy|副本|副本人員|cc|present_copy|出席及副本)$/i.test(string(p.category))); }).map(function (p) { return string(p.name); });
     return Array.from(new Set(entries.concat(names(data.copyRecipients).split(/[\r\n,，、;；]+/)).map(string).filter(Boolean))).join('、');
   }
   function calendarDate(input) {
@@ -178,7 +179,7 @@
   function proposalDate(data) { return string(data.proposalDateTimeLabel) || recordDateTime(data.proposalDate, data.proposalTime); }
   function issueDate(data) { var input = string(data.issueDate), date = calendarDate(input); return date ? calendarLabel(date) : input; }
   function documentCode(data) { return string(data.reference) || string(data.documentNo) || string(data.meetingCode) || string(data.referenceNo); }
-  function issueNumberMarkup(data) { return string(data.issueNumber) ? escape(data.issueNumber) : documentCode(data) ? '北科大學自(　)議字第 ' + value(documentCode(data)) + ' 號' : ''; }
+  function issueNumberMarkup(data) { return escape(string(data.issueNumber)||(documentCode(data)?Form.automaticIssueNumber(documentCode(data)):'')); }
   function clamp(input, min, max, fallback) { var number = Number(input); return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback; }
   function safeStampUrl(url) { return /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(string(url)) && string(url).length <= 14000000 ? string(url) : ''; }
   function stampMarkup(data, role, documentType) {
@@ -193,10 +194,7 @@
   function signatureCell(data, role, label, type) { return '<td class="signature-label">' + label + '</td><td><div class="signature-space stamp-anchor"><span class="signature-caption">' + escape(label.replace(/<br>/g, '') + '簽章與日期') + '</span>' + stampMarkup(data, role, type) + '</div></td>'; }
   function signatureRow(data, type) { var first = type === 'establishment' ? ['convener', '召<br>集<br>人'] : ['proposer', '提<br>案<br>人']; return '<table class="signature-table"><tbody><tr>' + signatureCell(data, first[0], first[1], type) + signatureCell(data, 'procedure', '程序<br>委員會', type) + signatureCell(data, 'chair', '議<br>長', type) + '</tr></tbody></table>'; }
   function fieldRow(label, contents, className) { return '<tr' + (className ? ' class="' + className + '"' : '') + '><th class="field-label" scope="row">' + escape(label) + '</th><td class="field-value">' + contents + '</td></tr>'; }
-  function cosignersMarkup(data, type) {
-    var images = ['cosigner1', 'cosigner2', 'cosigner3'].map(function (role) { return stampMarkup(data, role, type); }), hasImages = images.some(Boolean);
-    return '<div class="cosigners-field' + (hasImages ? ' cosigners-with-stamps' : '') + '">' + value(names(data.coSigners)) + (hasImages ? '<div class="cosigner-stamps">' + images.map(function (image) { return '<span class="cosigner-stamp-anchor">' + image + '</span>'; }).join('') + '</div>' : '') + '</div>';
-  }
+  function cosignersMarkup(data, type) { return '<div class="cosigners-field">' + value(names(data.coSigners)) + '</div>'; }
   function attachmentsText(data) { return (Array.isArray(data.attachments) ? data.attachments : []).map(function (file) { return [string(file && file.name), string(file && file.purpose)].filter(Boolean).join('：'); }).filter(Boolean).join('\n'); }
   function paragraphMarkup(input, baseLevel) {
     var records = Paragraphs.parse(input, { baseLevel: baseLevel || 0 });
@@ -211,7 +209,7 @@
   function tracking(data) { return '<tr class="section-divider"><td colspan="2">追蹤</td></tr><tr><td colspan="2" style="padding:0"><table class="tracking-table"><tbody><tr><td>前次議案編碼</td><td>後次議案編碼</td></tr><tr><td>' + value(data.previousCode || data.trackingCode) + '</td><td>' + value(data.nextCode) + '</td></tr></tbody></table></td></tr>'; }
   function notice(data) {
     var rows = [['會議名稱：', value(data.meetingName)], ['會議事由：', value(data.reason)], ['會議字號：', value(documentCode(data))], ['會議時間：', value(meetingDate(data))], ['會議地點：', value(data.location)], ['會議主席：', '<div class="stamp-anchor">' + value(data.chair) + stampMarkup(data, 'chair', 'notice') + '</div>'], ['會議記錄：', '<div class="stamp-anchor">' + value(data.recorder) + stampMarkup(data, 'recorder', 'notice') + '</div>'], ['出席者：', value(invited(data, false))], ['列席者：', value(invited(data, true))], ['副本：', value(copyNames(data))], ['備註：', value(data.noticeNotes || data.notes, '無')]];
-    return '<p class="notice-recipient"><b>受文者：</b>' + value(data.recipient) + '</p><div class="notice-issue"><p><b>發文日期：</b>' + value(issueDate(data)) + '</p><p><b>發文字號：</b>' + issueNumberMarkup(data) + '</p><p><b>速別：</b>' + value(data.priority) + '</p><p><b>附件：</b>' + value(attachmentsText(data), '無') + '</p></div><table class="notice-details"><tbody>' + rows.map(function (row) { return '<tr><th scope="row">' + row[0] + '</th><td>' + row[1] + '</td></tr>'; }).join('') + '</tbody></table><ol class="notice-notes"><li>不克出席之議員煩請遵循請假流程，與主席請假。</li><li>凡提案者請自行備妥相關附件資料。</li><li>出席者一律遵循國立臺北科技大學學生議會議事規則。</li></ol>';
+    return '<p class="notice-recipient"><b>受文者：</b>' + value(data.recipient||'同出席者') + '</p><div class="notice-issue"><p><b>發文日期：</b>' + value(issueDate(data)) + '</p><p><b>發文字號：</b>' + issueNumberMarkup(data) + '</p><p><b>速別：</b>' + value(data.priority) + '</p><p><b>附件：</b>' + value(attachmentsText(data), '無') + '</p></div><table class="notice-details"><tbody>' + rows.map(function (row) { return '<tr><th scope="row">' + row[0] + '</th><td>' + row[1] + '</td></tr>'; }).join('') + '</tbody></table><ol class="notice-notes"><li>不克出席之議員煩請遵循請假流程，與主席請假。</li><li>凡提案者請自行備妥相關附件資料。</li><li>出席者一律遵循國立臺北科技大學學生議會議事規則。</li></ol>';
   }
   function signin(data) {
     var roster = people(data).slice(); while (roster.length < 15) roster.push({});
@@ -256,7 +254,7 @@
   }
   function minutesContent(data) { var edited = string(data.minutesBody) || string(data.minutesText); if (edited) return paragraphMarkup(edited, 0); if (string(data.transcript)) return '<p class="doc-muted">原始轉錄文字（待整理核對）</p><div class="doc-text">' + escape(data.transcript) + '</div>'; return outlineMarkup(data); }
   function minutes(data) {
-    var actual = names(data.actualAttendees), actualObservers = names(data.actualObservers);
+    var actual = names(data.actualAttendees)||(string(data.attendanceCount??data.actualCount)?'':invited(data,false)), actualObservers = names(data.actualObservers)||invited(data,true);
     var rows = [['會議名稱：', data.meetingName], ['會議類型：', data.meetingKind], ['會議時間：', meetingDate(data)], ['會議地點：', data.location], ['召 集 人：', data.convener], ['會議主席：', data.chair], ['會議紀錄：', data.recorder]].map(function (row) { return '<tr class="minutes-meta"><td><b>' + row[0] + '</b>' + value(row[1]) + '</td></tr>'; }).join('');
     rows += '<tr class="minutes-meta"><td><b>出 席 者：</b>' + value(actual, '待簽到表或人工確認') + (actualObservers ? '<br><b>列 席 者：</b>' + escape(actualObservers) : '') + '</td></tr>';
     rows += '<tr class="minutes-meta"><td><b>應到/實到/缺席人數：</b>' + value(data.expectedCount, '待確認') + ' / ' + value(data.attendanceCount, '待確認') + ' / ' + value(data.absentCount, '待確認') + '</td></tr>';
@@ -272,7 +270,7 @@
   function render(type, input) {
     type = normalizeType(type); if (!Object.prototype.hasOwnProperty.call(renderers, type)) throw new Error('不支援的文件類型：' + string(type));
     var data = input && typeof input === 'object' ? input : {}, info = types.filter(function (item) { return item.id === type; })[0], title = type === 'signin' ? '會議簽到表' : type === 'minutes' ? '會議紀錄' : info.label;
-    return '<article class="meeting-document document-' + type + '" data-document-type="' + type + '"><img class="doc-watermark" src="' + watermark + '" alt="" aria-hidden="true"><header class="doc-head"><span>' + value(data.headerTitle, '委員會') + '</span><span class="doc-head-right">國立臺北科技大學-學生議會<br>議' + value(documentCode(data)) + '號</span></header><h1>國立臺北科技大學-學生議會 ' + title + '</h1><div class="doc-content">' + renderers[type](data) + '</div><footer class="doc-footer">− 1 −</footer></article>';
+    return '<article class="meeting-document document-' + type + '" data-document-type="' + type + '"><img class="doc-watermark" src="' + watermark + '" alt="" aria-hidden="true"><header class="doc-head"><span>' + value(Form.headerTitle(data), '委員會') + '</span><span class="doc-head-right">國立臺北科技大學-學生議會<br>議' + value(documentCode(data)) + '號</span></header><h1>國立臺北科技大學-學生議會 ' + title + '</h1><div class="doc-content">' + renderers[type](data) + '</div><footer class="doc-footer">− 1 −</footer></article>';
   }
   function renderDocumentPage(type, data) { var article = render(type, data), info = types.filter(function (item) { return item.id === normalizeType(type); })[0], title = [string(data && data.meetingName), info.label].filter(Boolean).join('｜'); return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escape(title) + '</title><style>' + styles + '</style></head><body class="document-page-body"><div class="document-toolbar"><span>依電腦內「會議六寶公版」格式產生；列印可另存 PDF</span><button type="button" onclick="window.print()">列印／儲存 PDF</button></div>' + article + '</body></html>'; }
   return { types: types, styles: styles, templateInfo: templateInfo, render: render, renderDocumentPage: renderDocumentPage, stampMarkup: stampMarkup };

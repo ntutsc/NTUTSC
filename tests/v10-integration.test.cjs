@@ -227,7 +227,7 @@ test('refreshing directory choices retains filled names and escapes newly suppli
 test('roster renders unit and role in distinct escaped cells', async () => {
   const env = await started(); nextProject(env, { participants: [{ name: '測試人員', className: '測試班', studentId: 'TEST-123', unit: '行政<單位>', role: '文書&幹部', category: 'present' }] });
   const cells = [...env.nodes.get('rosterRows').innerHTML.matchAll(/<td>([\s\S]*?)<\/td>/g)].map(match => match[1]);
-  assert.equal(cells.length, 6); assert.equal(cells[2], '行政&lt;單位&gt;'); assert.equal(cells[3], '文書&amp;幹部');
+  assert.equal(cells.length, 7); assert.equal(cells[2], '行政&lt;單位&gt;'); assert.equal(cells[3], '文書&amp;幹部');
   assert.match(html, /<th>單位<\/th><th>職稱<\/th><th>出席類別<\/th>/);
 });
 
@@ -237,7 +237,7 @@ test('all attendance categories default to CC and an optional To can be supplied
   for (let index = 0; index < 3; index++) assert.match(env.nodes.get('deliveryCc').textContent, new RegExp('person' + index + '@example\\.test'));
   assert.equal(env.nodes.get('downloadDelivery').disabled, false, 'A CC-only draft is valid without inventing a To recipient');
   await setField(env, 'mailTo', 'chair@example.test');
-  assert.equal(env.nodes.get('deliveryTo').textContent, 'chair@example.test'); assert.match(env.nodes.get('deliveryContacts').innerHTML, /副本 CC／出席/);
+  assert.equal(env.nodes.get('deliveryTo').textContent, 'chair@example.test'); assert.match(env.nodes.get('deliveryContacts').innerHTML, /<td>出席<\/td>/);
   assert.equal(env.calls.package, 0); assert.equal(env.calls.network, 0);
 });
 

@@ -13,7 +13,7 @@
       if (!names.has(name)) names.set(name, new Set());
       for (const detail of [clean(person.unit), clean(person.role)].filter(Boolean)) names.get(name).add(detail);
     }
-    return [...names].map(([value, details]) => ({ value, label: value + (details.size ? '（' + [...details].join('／') + '）' : '') }));
+    return [...names].map(([value, details]) => ({ value, label: value }));
   }
   function committees(reference, directory) {
     const values = ['學生議會', ...(reference && Array.isArray(reference.committees) ? reference.committees : [])];

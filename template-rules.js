@@ -195,7 +195,7 @@
       if (counts.attendanceCount !== undefined && recordedVotes > counts.attendanceCount) add('RESOLUTION_VOTES_EXCEED_ATTENDANCE', 'warning', 'resolutionList', prefix + '已填票數合計 ' + recordedVotes + ' 人，超過目前實到 ' + counts.attendanceCount + ' 人，請核對表決範圍與簽到資料；此提示不判定決議是否通過。', ['resolutions', 'minutes']);
     });
 
-    var stamps = (Array.isArray(data.stamps) ? data.stamps : []).filter(function (stamp) { return stamp && stamp.active !== false && stamp.enabled !== false && text(stamp.dataUrl) && (!Array.isArray(stamp.documents) || stamp.documents.length); });
+    var stamps = (Array.isArray(data.stamps) ? data.stamps : []).filter(function (stamp) { return stamp && !/^cosigner/.test(stamp.role||'') && stamp.active !== false && stamp.enabled !== false && text(stamp.dataUrl) && (!Array.isArray(stamp.documents) || stamp.documents.length); });
     if (data.signatureMethod === 'handwritten' && stamps.length) add('MIXED_SIGNATURE_METHOD', 'warning', 'signatureMethod', '目前選擇統一手寫簽章，但仍有電子印章套用至文件。公版要求簽章方式統一，請確認使用方式。', ['establishment', 'proposal', 'resolutions', 'minutes']);
     if (data.signatureMethod === 'stamp') {
       if (!stamps.length) add('STAMPS_NOT_PLACED', 'warning', 'stamps', '目前選擇統一蓋章，尚未放置電子印章；可先匯出草稿或列印後依流程蓋章。', ['establishment', 'proposal', 'resolutions', 'minutes']);
@@ -206,10 +206,7 @@
         if (!applicable.length) return;
         var missing = roles.filter(function (role) { return !applicable.some(function (stamp) { return stamp.role === role; }); });
         if (missing.length) add('INCOMPLETE_STAMPS_' + document.toUpperCase(), 'warning', 'stamps', documentLabels[document] + '已放置部分電子印章，尚缺' + missing.map(function (role) { return roleLabels[role]; }).join('、') + '；請確認蓋章方式一致並補上簽章日期。', [document]);
-        if (hasCosigners && cosigners.length >= 3) {
-          var unsigned = ['cosigner1', 'cosigner2', 'cosigner3'].filter(function (role) { return !applicable.some(function (stamp) { return stamp.role === role; }); });
-          if (unsigned.length) add('INCOMPLETE_COSIGNER_STAMPS_' + document.toUpperCase(), 'warning', 'stamps', documentLabels[document] + '已使用電子印章，連署人' + unsigned.map(function (role) { return cosigners[Number(role.slice(-1)) - 1]; }).join('、') + '尚未放置對應簽章圖片；填入姓名不能代替連署簽章，可先匯出草稿後核對。', [document]);
-        }
+
       });
     }
     return messages;

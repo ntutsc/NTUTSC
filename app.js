@@ -3,11 +3,11 @@
   const $ = id => document.getElementById(id);
   const fields = [...document.querySelectorAll('[data-field]')].map(node => node.id);
   function newRegistryId() { return globalThis.crypto?.randomUUID?.() || 'meeting-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2); }
-  const blank = () => ({ schema: 'meeting-studio', version: 1, registryId:newRegistryId(), ...Object.fromEntries(fields.map(key => [key, key === 'calendar' ? 'auto' : ''])), sharedLinks: defaultSharedLinks(), cloudSources: blankCloudSources(), personnelDirectory: MeetingPersonnel.normalizeDirectory(window.MeetingPersonnelDirectory || []), personnelSelection: [], participants: [], attachments: [], resolutions: [], stamps: [], agendaNotes: [], deliveryContacts: [], cloudDispatch: null, dispatchHistory: [], autoOrganize: true, aiRecordDraft: null, meetingCompleted: false, minutesReviewed: false, procedureConfirmed: false, nextMeetingConfirmed: false });
+  const blank = () => ({ schema: 'meeting-studio', version: 1, registryId:newRegistryId(), ...Object.fromEntries(fields.map(key => [key, key === 'calendar' ? 'auto' : ''])), sharedLinks: defaultSharedLinks(), cloudSources: blankCloudSources(), personnelDirectory: MeetingPersonnel.normalizeDirectory(window.MeetingPersonnelDirectory || []), personnelSelection: [], participants: [], copyPeople: [], attachments: [], resolutions: [], stamps: [], agendaNotes: [], deliveryContacts: [], cloudDispatch: null, dispatchHistory: [], autoOrganize: true, aiRecordDraft: null, meetingCompleted: false, minutesReviewed: false, procedureConfirmed: false, nextMeetingConfirmed: false });
   let state = blank(), db = null, saveTimer, syncTimer, saveSequence = 0, toastTimer;
   let view = 'details', documentType = 'notice', mediaFile = null, mediaURL = null, speechController = null;
   let ready = false, loadingExcel = null, persistenceMode = 'memory';
-  let stampEditor = null, personnelPicker = null;
+  let stampEditor = null, personnelPicker = null, formControls = null;
   const cloudRequests = { personnel: null, numbers: null };
   let cloudTimer = null;
   let aiDraft = null;
@@ -144,13 +144,17 @@
       if(item.name.length>500)throw Error('附件檔名超過可保留的長度，請確認檔案後重新匯入。');
       return { id: uid(), name: item.name, type: String(item.type || '').slice(0, 200), purpose: ['主旨', '說明', '討論資料', '附件'].includes(item.purpose) ? item.purpose : '附件', size, selectedForMail: item.selectedForMail !== false, blob: allowBlobs && item.blob instanceof Blob ? item.blob : null, base64: typeof item.base64 === 'string' ? item.base64 : undefined };
     });
+    result.copyPeople=(Array.isArray(input.copyPeople)?input.copyPeople:[]).slice(0,2000).filter(p=>p&&typeof p.name==='string').map(p=>({name:p.name.slice(0,300),unit:String(p.unit||'').slice(0,300),role:String(p.role||'').slice(0,300),email:String(p.email||'').slice(0,320).replace(/[\r\n]/g,''),directoryId:typeof p.directoryId==='string'?p.directoryId:'',category:'copy'}));
+    if(window.MeetingForm)MeetingForm.upgrade(result);
     return result;
   }
   function allParticipants() {
-    const people = state.participants.map(person => ({ ...person }));
+    const copyNames=String(state.copyRecipients||'').split(/[\r\n,，、;；]+/).map(s=>s.trim());
+    const people = state.participants.concat((state.copyPeople||[]).filter(p=>copyNames.includes(p.name)&&!state.participants.some(a=>a.name===p.name))).map(person => ({ ...person,copy:copyNames.includes(person.name) }));
     const seen = new Set(people.map(person => person.category + '\0' + person.name));
     for (const [key, category] of [['attendees', 'present'], ['observers', 'observer'], ['copyRecipients', 'copy']]) {
       state[key].split(/[\r\n,，、;；]+/).map(name => name.trim()).filter(Boolean).forEach(name => {
+        if(category==='copy'&&people.some(p=>p.name===name&&p.category!=='copy'))return;
         const identity = category + '\0' + name; if (!seen.has(identity)) { people.push({ name, role: '', unit: '', category }); seen.add(identity); }
       });
     }
@@ -179,13 +183,14 @@
     }
     minutesBody = MeetingCore.attachResolutionDetails(minutesBody, state.resolutions);
     const adjourn = state.adjournTime.trim() ? MeetingCore.parseMeetingDateTime('2000/01/01', state.adjournTime, 'gregorian') : null;
-    return { ...state, minutesBody, adjournTime: adjourn?.valid ? adjourn.time24 : state.adjournTime, stamps: MeetingStamps.sanitize(state.stamps), dateTimeLabel, proposalDateTimeLabel, issueDate: normalizeDate(state.issueDate), proposalDate: normalizeDate(state.proposalDate), actualCount: state.attendanceCount, participants,
-      attendees: participants.filter(person => ['present','present_copy','custom'].includes(person.category)).map(person => person.name).join('、'), observers: participants.filter(person => person.category === 'observer').map(person => person.name).join('、'), copyRecipients: participants.filter(person => ['copy','present_copy'].includes(person.category)).map(person => person.name).join('、'),
+    return { ...state, minutesBody, adjournTime: adjourn?.valid ? adjourn.time24 : state.adjournTime, stamps: MeetingStamps.sanitize(state.stamps).filter(p=>!/^cosigner/.test(p.role)), headerTitle:window.MeetingForm?MeetingForm.headerTitle(state):state.headerTitle, issueNumber:window.MeetingForm?MeetingForm.issueNumber(state):state.issueNumber, recipient:state.recipient||'同出席者', dateTimeLabel, proposalDateTimeLabel, issueDate: normalizeDate(state.issueDate), proposalDate: normalizeDate(state.proposalDate), actualCount: state.attendanceCount, participants,
+      attendees: participants.filter(person => ['present','present_copy','custom'].includes(person.category)).map(person => person.name).join('、'), observers: participants.filter(person => person.category === 'observer').map(person => person.name).join('、'), copyRecipients: participants.filter(person => person.copy||['copy','present_copy'].includes(person.category)).map(person => person.name).join('、'),
       dateDisplay: parsed.valid ? dateTimeLabel : [state.date, state.time].filter(Boolean).join(' '),
       minutesText: state.minutesText
     };
   }
   function renderSummary() {
+    if(formControls)formControls.refresh();
     const parsed = MeetingCore.parseMeetingDateTime(state.date, state.time, state.calendar);
     $('summaryName').textContent = state.meetingName || '尚未命名的會議';
     $('summaryDate').textContent = parsed.valid ? parsed.displayRoc : '日期與時間待填寫或修正';
@@ -701,7 +706,7 @@
   }
   function renderRoster() {
     $('rosterContainer').hidden = !state.participants.length;
-    $('rosterRows').innerHTML = state.participants.map((person, index) => '<tr><td>' + esc(person.name) + '</td><td><small>' + esc([person.className, person.studentId].filter(Boolean).join('／')) + '</small></td><td>' + esc(person.unit || '—') + '</td><td>' + esc(person.role || '—') + '</td><td><select data-roster-index="' + index + '" aria-label="' + esc(person.name) + '身分">' + [['present', '出席'], ['observer', '列席'], ['copy', '副本'], ['present_copy','出席及副本'], ['custom','自訂']].map(([value, label]) => '<option value="' + value + '"' + (person.category === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>' + (person.category==='custom'?'<input data-roster-custom="'+index+'" aria-label="'+esc(person.name)+'自訂出席別" value="'+esc(person.customCategory||'')+'" placeholder="自訂出席別" maxlength="100">':'')+'</td><td><button class="icon-button" data-remove-person="' + index + '" aria-label="移除' + esc(person.name) + '">×</button></td></tr>').join('');
+    $('rosterRows').innerHTML = state.participants.map((person, index) => '<tr><td>' + esc(person.name) + '</td><td><small>' + esc([person.className, person.studentId].filter(Boolean).join('／')) + '</small></td><td>' + esc(person.unit || '—') + '</td><td>' + esc(person.role || '—') + '</td><td><select data-roster-index="' + index + '" aria-label="' + esc(person.name) + '身分">' + [['present', '出席'], ['observer', '列席']].map(([value, label]) => '<option value="' + value + '"' + (person.category === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>' +'</td><td><input type="checkbox" data-roster-copy="'+index+'" aria-label="'+esc(person.name)+'副本"'+((person.copy||String(state.copyRecipients||'').split(/[\r\n,，、;；]+/).map(s=>s.trim()).includes(person.name)||person.category==='present_copy')?' checked':'')+'></td><td><button class="icon-button" data-remove-person="' + index + '" aria-label="移除' + esc(person.name) + '">×</button></td></tr>').join('');
   }
   function renderAttachments() {
     $('attachmentList').innerHTML = MeetingMaterials.renderList(state.attachments);
@@ -846,7 +851,7 @@
     } finally { dispatchJob = null; renderDeliveryPreview(); saveSoon(); if(window.MeetingWorkspace)MeetingWorkspace.refreshHistory(); }
   }
   function renderDeliveryContacts() {
-    $('deliveryContacts').innerHTML = allParticipants().map((person,index) => '<tr><td>'+esc(person.name)+'</td><td>'+({present:'副本 CC／出席',observer:'副本 CC／列席',copy:'副本 CC',present_copy:'出席及副本 CC',custom:'副本 CC／'+(person.customCategory||'自訂')})[person.category]+'</td><td><input class="delivery-contact" type="email" autocomplete="off" data-delivery-contact="'+index+'" aria-label="'+esc(person.name)+'電子郵件" value="'+esc(person.email||'')+'" placeholder="請輸入電子郵件"></td></tr>').join('') || '<tr><td colspan="3">先加入與會人員名冊或手動輸入姓名。</td></tr>';
+    $('deliveryContacts').innerHTML = allParticipants().map((person,index) => '<tr><td>'+esc(person.name)+'</td><td>'+({present:'出席',observer:'列席',copy:'副本',present_copy:'出席',custom:person.customCategory||'出席'})[person.category]+'</td><td><input class="delivery-contact" type="email" autocomplete="off" data-delivery-contact="'+index+'" aria-label="'+esc(person.name)+'電子郵件" value="'+esc(person.email||'')+'" placeholder="請輸入電子郵件"></td></tr>').join('') || '<tr><td colspan="3">先加入與會人員名冊或手動輸入姓名。</td></tr>';
     renderDeliveryPreview();
   }
   function renderDeliveryPreview() {
@@ -915,7 +920,7 @@
     $('documentTitle').textContent = MeetingDocuments.types.find(type => type.id === documentType).label + ' · A4 文件預覽';
     $('documentPreview').innerHTML = MeetingDocuments.render(documentType, documentData());
   }
-  function renderAll() { renderSharedLinks(); renderRegulations(); renderCloudSources(true); syncPersonnelPicker(); renderFields(); renderRoster(); renderAttachments(); renderDeliveryContacts(); renderResolutions(); renderAgendaNotes(); renderRecordAI(); if (window.MeetingAIServices) MeetingAIServices.refresh(); if (stampEditor) stampEditor.setValue(state.stamps); if (view === 'preview') renderPreview(); }
+  function renderAll() { renderSharedLinks(); renderRegulations(); renderCloudSources(true); syncPersonnelPicker(); renderFields(); renderRoster(); renderAttachments(); renderDeliveryContacts(); renderResolutions(); renderAgendaNotes(); renderRecordAI(); if (window.MeetingAIServices) MeetingAIServices.refresh(); if (stampEditor) stampEditor.setValue(state.stamps.filter(p=>!/^cosigner/.test(p.role))); if (view === 'preview') renderPreview(); }
   const viewCopy = { details: ['會議資料', '讓每一場會議，都有條有理。', '填好一次會議資料，串起會前準備、會中紀錄與會後決議。'], record: ['逐字稿與紀錄', '把會議的每個重點，留下來。', '上傳影音轉成逐字稿，核對紀錄，再確認每一項決議。'], preview: ['六寶預覽', '會議六寶，準備就緒。', '同一份會議資料，產生六份一致的文件。檢查完成後即可匯出。'] };
   function switchView(next) {
     if (!viewCopy[next]) return; flushResolutionSync(); view = next;
@@ -1000,6 +1005,7 @@
   function flushResolutionSync() { if (syncTimer) syncFromMinutes(false); }
   function fieldChanged(node) {
     state[node.id] = node.value;
+    if(node.id==='copyRecipients'&&window.MeetingForm){const copies=new Set(MeetingForm.names(node.value));for(const person of state.participants)person.copy=copies.has(person.name);renderRoster();renderDeliveryContacts();}
     invalidateCompletion();
     if (node.id.startsWith('mail')) { renderDeliveryPreview(); saveSoon(); return; }
     invalidateCompletion(); state.minutesReviewed = false; $('minutesReviewed').checked = false;
@@ -1033,7 +1039,7 @@
       if (parsed.participants.length > 2000) throw new Error('單次名冊最多 2,000 人，請縮小名冊。');
       const people = new Map(state.participants.map(person => [[person.name, person.unit, person.category].join('\0'), person]));
       parsed.participants.forEach(person => people.set([person.name, person.unit, person.category].join('\0'), person));
-      state.participants = [...people.values()].slice(0, 2000); invalidateCompletion(); state.minutesReviewed = false; $('minutesReviewed').checked = false; renderRoster(); renderSummary(); saveSoon();
+      state.participants = [...people.values()].slice(0, 2000); if(window.MeetingForm)MeetingForm.upgrade(state); invalidateCompletion(); state.minutesReviewed = false; $('minutesReviewed').checked = false; renderRoster(); renderSummary(); saveSoon();
       $('rosterStatus').textContent = '已讀取 ' + parsed.participants.length + ' 人 · ' + file.name; toast(parsed.warnings.length ? '名冊已匯入。' + parsed.warnings.slice(0, 3).join(' ') : '名冊已匯入並合併，重複人員已略過。', !!parsed.warnings.length);
     } catch (error) { $('rosterStatus').textContent = '匯入失敗'; toast(error.message, true); }
     finally { $('rosterFile').value = ''; }
@@ -1164,7 +1170,7 @@
     $('helpButton').addEventListener('click', () => $('helpDialog').showModal()); for (const id of ['closeHelp', 'closeHelpBottom']) $(id).addEventListener('click', () => $('helpDialog').close());
     $('personnelFile').addEventListener('change',event=>importPersonnel(event.target.files[0]));
     $('rosterFile').addEventListener('change', event => importRoster(event.target.files[0])); $('rosterTemplate').addEventListener('click', () => download('\uFEFF姓名,職稱,單位,出席類別,班級,學號,電子郵件\r\n陳小明,主席,學生議會,出席,範例班級,,\r\n王小華,代表,總務組,列席,,,\r\n李小安,秘書,秘書處,副本,,,\r\n', '與會人員名冊範例.csv', 'text/csv;charset=utf-8'));
-    $('rosterRows').addEventListener('change', event => { const index = event.target.dataset.rosterIndex; if (index !== undefined && state.participants[index]) { state.participants[index].category = event.target.value; const selected=state.personnelSelection.find(item=>item.directoryId===state.participants[index].directoryId);if(selected)selected.category=event.target.value;syncPersonnelPicker(); invalidateCompletion(); state.minutesReviewed = false; $('minutesReviewed').checked = false; renderRoster(); renderSummary(); saveSoon(); } });
+    $('rosterRows').addEventListener('change', event => { if(event.target.dataset.rosterCopy!==undefined){const person=state.participants[Number(event.target.dataset.rosterCopy)];if(person&&formControls)formControls.copyChanged(person.name,event.target.checked);return;} const index = event.target.dataset.rosterIndex; if (index !== undefined && state.participants[index]) { state.participants[index].category = event.target.value; const selected=state.personnelSelection.find(item=>item.directoryId===state.participants[index].directoryId);if(selected)selected.category=event.target.value;syncPersonnelPicker(); invalidateCompletion(); state.minutesReviewed = false; $('minutesReviewed').checked = false; renderRoster(); renderSummary(); saveSoon(); } });
     $('rosterRows').addEventListener('click', event => { const button = event.target.closest('[data-remove-person]'); if (button) { const removed=state.participants[Number(button.dataset.removePerson)];state.personnelSelection=state.personnelSelection.filter(item=>{const person=state.personnelDirectory.find(record=>record.id===item.directoryId);return item.directoryId!==removed.directoryId&&!(person&&person.name===removed.name&&item.category===removed.category);});state.participants.splice(Number(button.dataset.removePerson),1);syncPersonnelPicker(); invalidateCompletion(); state.minutesReviewed = false; $('minutesReviewed').checked = false; renderRoster(); renderSummary(); saveSoon(); } });
     $('rosterRows').addEventListener('change',event=>{const index=event.target.dataset.rosterCustom;if(index===undefined||!state.participants[index])return;const person=state.participants[index];person.customCategory=event.target.value.trim().slice(0,100);const selected=state.personnelSelection.find(item=>item.directoryId===person.directoryId);if(selected)selected.customCategory=person.customCategory;syncPersonnelPicker();invalidateCompletion();renderDeliveryContacts();saveSoon();});
     $('materialFiles').addEventListener('change', event => addMaterials([...event.target.files]));
@@ -1244,15 +1250,16 @@
       acceptDraft(result){if(busy())throw Error('請先完成目前工作。');flushResolutionSync();const draft=sanitizeRecordDraft({...result,sourceTranscript:state.transcript,context:recordContext(),originalMinutes:state.minutesText,resolutionSignature:recordResolutionSignature()});if(!draft||!draft.minutesText.trim())throw Error('整理結果或決議來源無法驗證，原文已保留。');state.aiRecordDraft=draft;$('aiRecordReviewed').checked=false;renderRecordAI();saveSoon();switchView('record');showRecordDraft();},
       reset(){if(busy())throw Error('請先完成或停止正在進行的工作，再清除目前會議。');const previous=snapshot(true),next=blank();next.sharedLinks=sanitizeSharedLinks(state.sharedLinks);next.cloudSources=sanitizeCloudSources(state.cloudSources);next.personnelDirectory=MeetingPersonnel.normalizeDirectory(state.personnelDirectory);next.deliveryContacts=state.deliveryContacts.map(item=>({...item}));next.dispatchHistory=sanitizeDispatchHistory(state.dispatchHistory);clearMedia();setProject(next);switchView('details');return previous;},
       restore(previous){if(busy())throw Error('工作仍在進行，請稍後還原。');setProject(sanitize(previous,true));},
-      registered(result){if(busy())throw Error('工作仍在進行，字號已登記，請稍後重新取得以帶入。');state.reference=result.reference;state.issueNumber=result.issueNumber||result.reference;if(result.spreadsheetUrl){state.cloudSources.numbers.url=result.spreadsheetUrl;state.cloudSources.numbers.loadedUrl='';}invalidateCompletion();state.procedureConfirmed=false;renderAll();saveSoon();},
+      registered(result){if(busy())throw Error('工作仍在進行，字號已登記，請稍後重新取得以帶入。');state.reference=result.reference;state.issueNumber=result.issueNumber||(window.MeetingForm?MeetingForm.automaticIssueNumber(result.reference):result.reference);if(result.spreadsheetUrl){state.cloudSources.numbers.url=result.spreadsheetUrl;state.cloudSources.numbers.loadedUrl='';}invalidateCompletion();state.procedureConfirmed=false;renderAll();saveSoon();},
       applyFields(patch){if(busy())throw Error('請先完成目前的工作。');for(const [key,value]of Object.entries(patch||{}))if(fields.includes(key)&&typeof value==='string')state[key]=value;invalidateCompletion();state.minutesReviewed=false;renderAll();saveSoon();}
     };
   }
   async function init() {
     const style = document.createElement('style'); style.textContent = MeetingDocuments.styles; document.head.append(style);
-    $('app').inert = true; await openStorage();
-    stampEditor = MeetingStamps.mount($('stampEditor'), { initial: state.stamps, onChange: next => { state.stamps = next; invalidateCompletion(); renderTemplateChecks(); saveSoon(); if (view === 'preview') renderPreview(); }, onError: message => toast(typeof message === 'string' ? message : message.message, true) });
+    $('app').inert = true; await openStorage(); if(window.MeetingForm)MeetingForm.upgrade(state);
+    stampEditor = MeetingStamps.mount($('stampEditor'), { initial: state.stamps.filter(p=>!/^cosigner/.test(p.role)), onChange: next => { state.stamps = next; invalidateCompletion(); renderTemplateChecks(); saveSoon(); if (view === 'preview') renderPreview(); }, onError: message => toast(typeof message === 'string' ? message : message.message, true) });
     personnelPicker=MeetingPersonnel.mount($('personnelPicker'),{directory:state.personnelDirectory,selected:state.personnelSelection,onChange:personnelChanged,onError:error=>toast(error.message||String(error),true)});
+    if(window.MeetingForm)formControls=MeetingForm.mount({getState:()=>state,getParticipants:allParticipants,getDirectory:()=>state.personnelDirectory,onChange:fieldChanged,onAutofill:()=>{invalidateCompletion();state.minutesReviewed=false;$('minutesReviewed').checked=false;},onRosterChange:()=>{renderRoster();renderDeliveryContacts();}});
     renderAll(); bindEvents(); ready = true; $('app').inert = false;
     if(window.MeetingWorkspace)MeetingWorkspace.mount(workspaceBridge());
     if(window.MeetingScheduledDelivery)MeetingScheduledDelivery.mount(workspaceBridge());

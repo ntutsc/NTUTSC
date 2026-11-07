@@ -206,7 +206,7 @@ test('removes only an exact duplicate header inserted at the beginning of a reta
   assert.match(wordText(body), /受文者：各委員/);
 });
 
-test('combined present/copy and custom invitation categories retain their meaning without implying actual attendance', async () => {
+test('legacy invitations retain meaning and minutes prefill present names without copy-only recipients', async () => {
   const { api } = environment();
   const data = { participants: [
     { name: '雙重甲', category: 'present_copy' },
@@ -222,14 +222,15 @@ test('combined present/copy and custom invitation categories retain their meanin
   assert.match(signBody, /顧問乙.*法律顧問/);
   assert.doesNotMatch(signBody, /僅副本丙/);
   const minutes = await documentOf(api, 'minutes', data);
-  assert.equal(wordText(cellAt(bodyTable(minutes), 7, 1)), '', 'Invited categories never fill actual attendance');
+  assert.match(wordText(cellAt(bodyTable(minutes), 7, 1)), /雙重甲/);
+  assert.doesNotMatch(wordText(cellAt(bodyTable(minutes), 7, 1)), /僅副本丙/);
 });
 
 test('all unfilled export fields stay empty without inserted placeholders or signature instructions', async () => {
   const { api } = environment();
   for (const kind of TYPES) {
     const doc = await documentOf(api, kind), text = wordText(doc.documentElement);
-    assert.doesNotMatch(text, /待填|待確認|待人工確認|待簽到|未提供|無資料|簽章日期|簽章與日期|同出席者|北科大學自/);
+    assert.doesNotMatch(text, /待填|待確認|待人工確認|待簽到|未提供|無資料|簽章日期|簽章與日期|北科大學自/);
     assert.match(text, /國立臺北科技大學/);
     assert.ok(bodyTable(doc), 'Original template form table remains');
   }
@@ -255,14 +256,14 @@ test('actual placeholder-like user text remains while empty attendance and parti
   assert.equal(wordText(cellAt(bodyTable(proposal), 7, 1)), '');
 });
 
-test('cosigner stamps leave the absent name blank and retain explicit names when provided', async () => {
+test('cancelled cosigner image signatures never render, while names remain', async () => {
   const { api } = environment();
   for (const [kind, row] of [['establishment', 8], ['proposal', 2]]) {
     const stamps = [1, 2, 3].map(index => ({ role: 'cosigner' + index, dataUrl: PNG, documents: [kind] }));
     const doc = await documentOf(api, kind, { stamps });
     const cell = cellAt(bodyTable(doc), row, 1);
     assert.equal(wordText(cell), '');
-    assert.equal(cell.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing', 'anchor').length, 3);
+    assert.equal(cell.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing', 'anchor').length, 0);
     const named = await documentOf(api, kind, { stamps, coSigners: '連署甲、連署乙、連署丙' });
     assert.equal(wordText(cellAt(bodyTable(named), row, 1)), '連署甲、連署乙、連署丙');
   }

@@ -10,6 +10,7 @@
 | `app/report/`、`app/studio.tsx`、`app/report-*` | 代表回報與權限頁 |
 | `app/public/`、`app/attendance*` | 安全公開投影與統計 |
 | `index.html`、根目錄 UMD 模組 | 原六寶、影音、Word、附件、名冊與字型工具 |
+| `meeting-form.js` | 簡化表單、逐項條列、獨立副本、年度／字號與名單帶入；舊專案副本分類升級 |
 | `app/approval/`、`lib/council/` | PDF 電子章、簽核狀態機、角色、版本及完整性校驗 |
 | `server/google-*`、`server/meeting-registry.mjs` | Google 連接、歸檔寄送及字號預約 |
 | `app/council-meetings/`、`app/public/council/` | 議會會議內部管理與兩份公開投影 |

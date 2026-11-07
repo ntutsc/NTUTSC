@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const choices = require('../form-choices.js');
-test('person choices use names as values and retain multiple roles without duplicate names', () => {
+test('person choices use short name labels without role suffixes or duplicate names', () => {
   const entries = [{ name: '測試甲', unit: '議會', role: '議長' }, { name: '測試甲', role: '委員' }, { name: '測試乙', role: '秘書' }];
-  const options = choices.people(entries); assert.equal(options.length, 2); assert.equal(options[0].value, '測試甲'); assert.match(options[0].label, /議長.*委員/);
+  const options = choices.people(entries); assert.equal(options.length, 2); assert.equal(options[0].value, '測試甲'); assert.equal(options[0].label, '測試甲');
   assert.equal(entries[0].name, '測試甲'); assert.equal(choices.people(null).length, 0);
 });
 test('official committees and imported units remain distinct from ad hoc manual values', () => {

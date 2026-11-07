@@ -54,8 +54,8 @@ test('new attendance categories survive roster parsing and personnel selection, 
   const selected = personnel.mergeSelection([], [{ id: 'custom-person', ...parsed.participants[1] }]);
   assert.equal(selected[0].customCategory, '提案說明人');
   const html = personnel.renderList([{ id: 'custom-person', name: '自訂人員' }], [{ directoryId: 'custom-person', category: 'custom', customCategory: '"><script>alert(1)</script>' }]);
-  assert.match(html, /value="present_copy"/);
-  assert.match(html, /value="custom" selected/);
+  assert.doesNotMatch(html, /<option value="(?:present_copy|copy|custom)"/);
+  assert.match(html, /<option value="observer"/);
   assert.doesNotMatch(html, /<script>/);
 });
 

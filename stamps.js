@@ -161,7 +161,7 @@
     var stamps = sanitize(options.initial), selectedId = stamps[0] ? stamps[0].id : '', source = null, sourceName = '', pending = false, operation = 0, destroyed = false;
     var editor = document.createElement('div'); editor.className = 'stamp-editor';
     editor.innerHTML = `
-      <p class="stamp-help">上傳已有的印章或簽名圖片，可裁切留白、去白底並放到各文件的簽章處。最多保存 9 枚，包含三位連署人；連署人角色依名單順序對應。這是圖片印章，不具有憑證式數位簽章功能。</p>
+      <p class="stamp-help">上傳印章或簽名圖片，選擇對應的審核欄位。最多保存 9 枚。</p>
       <div class="stamp-saved" aria-label="已儲存的印章"></div>
       <div class="stamp-columns">
         <div>
@@ -193,7 +193,7 @@
     var saved = query('.stamp-saved'), preview = query('.stamp-stage img'), placeholder = query('.stamp-placeholder'), status = query('.stamp-status');
     var uploader = query('input[type=file]'), apply = query('[data-action=apply]'), download = query('[data-action=download]'), remove = query('[data-action=remove]');
     var roleSelect = query('[data-value=role]'), documentList = query('.stamp-document-list');
-    roles.forEach(function (role) { var option = document.createElement('option'); option.value = role.id; option.textContent = role.label; roleSelect.appendChild(option); });
+    roles.filter(function(role){return !/^cosigner/.test(role.id);}).forEach(function (role) { var option = document.createElement('option'); option.value = role.id; option.textContent = role.label; roleSelect.appendChild(option); });
     documents.forEach(function (doc) {
       var label = document.createElement('label'); label.className = 'stamp-check'; var checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.dataset.document = doc.id;
       label.append(checkbox, document.createTextNode(doc.label)); documentList.appendChild(label);

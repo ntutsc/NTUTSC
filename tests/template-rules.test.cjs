@@ -150,7 +150,7 @@ test('統一蓋章提示按文件與角色核對，不要求未啟用的文件',
   assert.equal(warnings.length, 1);
   assert.deepEqual(warnings[0].documents, ['establishment']);
   assert.match(warnings[0].message, /程序委員會主委、議長/);
-  assert.ok(codes(data).includes('INCOMPLETE_COSIGNER_STAMPS_ESTABLISHMENT'));
+  assert.ok(!codes(data).some(code => code.startsWith('INCOMPLETE_COSIGNER_STAMPS')));
   data.stamps.push(stamp('procedure'), stamp('chair'), stamp('cosigner1'), stamp('cosigner2'), stamp('cosigner3'));
   assert.deepEqual(rules.evaluate(data), []);
   data.signatureMethod = 'handwritten';
@@ -161,11 +161,10 @@ test('統一蓋章提示按文件與角色核對，不要求未啟用的文件',
   assert.ok(codes(data).includes('STAMPS_NOT_PLACED'));
 });
 
-test('三位連署人姓名與三張連署簽章分開核對，使用紙本的其他文件不被誤列缺章', () => {
+test('舊連署簽章不再要求補章，也不啟用文件的蓋章檢查', () => {
   const data = { ...valid(), signatureMethod: 'stamp', stamps: [{ role: 'cosigner1', documents: ['proposal'], dataUrl: 'image' }] };
   const messages = rules.evaluate(data);
-  assert.ok(messages.some(item => item.code === 'INCOMPLETE_STAMPS_PROPOSAL'));
-  assert.match(messages.find(item => item.code === 'INCOMPLETE_COSIGNER_STAMPS_PROPOSAL').message, /乙、丙/);
+  assert.ok(!messages.some(item => /INCOMPLETE_(?:COSIGNER_)?STAMPS/.test(item.code)));
   assert.ok(!messages.some(item => item.code.includes('ESTABLISHMENT')));
   data.signatureMethod = 'handwritten';
   assert.ok(!codes(data).includes('INCOMPLETE_COSIGNER_STAMPS_PROPOSAL'));

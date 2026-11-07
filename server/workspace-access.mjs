@@ -27,7 +27,7 @@ export const privateAssets = new Set([
   'cloud-delivery.js', 'personnel-data.js', 'personnel.js', 'personnel-import.js',
   'cloud-sources.js', 'form-choices.js', 'regulations-data.js', 'ai-polish.js',
   'ai-polish-worker.js', 'council-bridge.js', 'workspace-tools.js', 'ai-services.js',
-  'pdf-fonts.js', 'scheduled-delivery.js', 'council-meeting-bridge.js',
+  'pdf-fonts.js', 'scheduled-delivery.js', 'council-meeting-bridge.js', 'meeting-form.js',
 ]);
 
 export function privateArea(pathname) {

@@ -75,7 +75,7 @@ test('picker escapes names, positions and public school fields while omitting em
   const html = personnel.renderList(entries, [{ directoryId: 'safe-id', category: 'copy' }]);
   assert.doesNotMatch(html, /<img|<script|<b>|<svg>|private@example/); assert.match(html, /&lt;img/);
   assert.match(html, /班級：&lt;b&gt;測試班級&lt;\/b&gt;/); assert.match(html, /學號：&lt;svg&gt;SCHOOL-ID&lt;\/svg&gt;/);
-  assert.match(html, /type="checkbox".* checked/); assert.match(html, /value="copy" selected/); assert.match(html, /aria-label=/);
+  assert.match(html, /type="checkbox".* checked/); assert.doesNotMatch(html, /<option value="(?:copy|present_copy|custom)"/); assert.match(html, /aria-label=/);
   assert.doesNotMatch(html, /實到|缺席|應到/);
 });
 

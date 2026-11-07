@@ -15,7 +15,7 @@ test('six document names follow actual local templates and old agenda projects s
     assert.match(html, /window\.print\(\)/);
     assert.match(html, /<h1>國立臺北科技大學-學生議會 /);
     assert.match(html, /data:image\/jpeg;base64,/);
-    assert.doesNotMatch(html, /待填寫|待確認|同出席者/);
+    assert.doesNotMatch(html, /待填寫|待確認/);
     assert.ok(!html.includes('__ORIGINAL_WATERMARK'));
     assert.ok(!html.includes('MEETING STUDIO'));
   }
@@ -67,12 +67,12 @@ test('user text is escaped in metadata, descriptions, rosters, attachments and d
   }
 });
 
-test('invited people never become actual attendance or inferred counts', () => {
+test('minutes prefill invited names for review and preserve explicit actual names and counts', () => {
   const html = docs.render('minutes', { attendees: '受邀甲', observers: '受邀乙', participants: [{ name: '受邀丙', category: '出席' }] });
-  assert.ok(!html.includes('受邀甲'));
-  assert.ok(!html.includes('受邀乙'));
-  assert.ok(!html.includes('受邀丙'));
-  assert.match(html, /出 席 者：<\/b><\/td>/); assert.doesNotMatch(html, /待簽到表或人工確認/);
+  assert.ok(html.includes('受邀甲'));
+  assert.ok(html.includes('受邀乙'));
+  assert.ok(html.includes('受邀丙'));
+  assert.doesNotMatch(html, /待簽到表或人工確認/);
   const actual = docs.render('minutes', { actualAttendees: '實到甲', actualObservers: '實到乙', expectedCount: 4, attendanceCount: 3, absentCount: 1 });
   assert.match(actual, /實到甲/);
   assert.match(actual, /實到乙/);
@@ -220,7 +220,7 @@ test('notice issue date is independent and stays blank unless explicitly supplie
   assert.match(overridden, /發文日期：<\/b>中華民國 115 年 03 月 04 日<\/p>/);
   const labelOnly = docs.render('notice', { proposalDateTimeLabel: '中華民國 115 年 03 月 03 日 星期二 14:05' });
   assert.match(labelOnly, /發文日期：<\/b><\/p>/);
-  assert.match(docs.render('notice', { reference: 'SC-220003' }), /發文字號：<\/b>北科大學自\(　\)議字第 SC-220003 號<\/p>/);
+  assert.match(docs.render('notice', { reference: 'SC-220003' }), /發文字號：<\/b>北科大學字第 SC-220003 號<\/p>/);
   const explicitNumber = docs.render('notice', { reference: 'SC-220003', issueNumber: '北科大學自(115)議字第 SC-220003 號' });
   assert.match(explicitNumber, /發文字號：<\/b>北科大學自\(115\)議字第 SC-220003 號<\/p>/);
   assert.ok(!explicitNumber.includes('(113)'));
@@ -250,33 +250,33 @@ test('source title spelling, native font sizes and adjacent minutes lines are pr
   assert.match(docs.styles, /\.minutes-body p \{ margin: 0; \}/);
 });
 
-test('three optional cosigner stamps occupy the existing cosigner field', () => {
+test('cosigner names remain without the cancelled image signatures', () => {
   const data = { coSigners: '甲、乙、丙', stamps: ['cosigner1', 'cosigner2', 'cosigner3'].map(role => ({ role, dataUrl: png, widthMm: 18, documents: ['establishment', 'proposal'] })) };
   for (const type of ['establishment', 'proposal']) {
     const html = docs.render(type, data);
-    assert.match(html, /連署人<\/th><td class="field-value"><div class="cosigners-field cosigners-with-stamps">甲、乙、丙/);
-    assert.equal((html.match(/class="cosigner-stamp-anchor"/g) || []).length, 3);
-    for (const role of ['cosigner1', 'cosigner2', 'cosigner3']) assert.ok(html.includes('data-stamp-role="' + role + '"'));
+    assert.match(html, /連署人<\/th><td class="field-value"><div class="cosigners-field">甲、乙、丙/);
+    assert.equal((html.match(/class="cosigner-stamp-anchor"/g) || []).length, 0);
+    for (const role of ['cosigner1', 'cosigner2', 'cosigner3']) assert.ok(!html.includes('data-stamp-role="' + role + '"'));
   }
   assert.ok(!docs.render('resolutions', data).includes('cosigner-stamps'));
   const noImages = docs.render('proposal', { coSigners: '甲、乙、丙' });
   assert.ok(!noImages.includes('cosigners-with-stamps'));
   const onlyThird = docs.render('proposal', { coSigners: '甲、乙、丙', stamps: [data.stamps[2]] });
-  assert.equal((onlyThird.match(/class="cosigner-stamp-anchor"/g) || []).length, 3);
-  assert.equal((onlyThird.match(/data-stamp-role="cosigner3"/g) || []).length, 1);
+  assert.equal((onlyThird.match(/class="cosigner-stamp-anchor"/g) || []).length, 0);
+  assert.equal((onlyThird.match(/data-stamp-role="cosigner3"/g) || []).length, 0);
 });
 
 test('blank cosigner names remain blank even when a cosigner stamp is present', () => {
   for (const kind of ['establishment', 'proposal']) {
     const html = docs.render(kind, { coSigners: '', stamps: [{ role: 'cosigner1', dataUrl: png, documents: [kind] }] });
-    assert.match(html, /cosigners-with-stamps"><div class="cosigner-stamps">/);
-    assert.match(html, /data-stamp-role="cosigner1"/); assert.doesNotMatch(html, /待填寫|待確認/);
+    assert.match(html, /cosigners-field"><\/div>/);
+    assert.doesNotMatch(html, /data-stamp-role="cosigner1"/); assert.doesNotMatch(html, /待填寫|待確認/);
   }
 });
 
 test('optional document fields stay blank without borrowing unrelated values or inventing missing vote details', () => {
   const notice = docs.render('notice', {});
-  assert.match(notice, /受文者：<\/b><\/p>/); assert.match(notice, /附件：<\/b><\/p>/); assert.match(notice, /發文字號：<\/b><\/p>/);
+  assert.match(notice, /受文者：<\/b>同出席者<\/p>/); assert.match(notice, /附件：<\/b><\/p>/); assert.match(notice, /發文字號：<\/b><\/p>/);
   const proposal = docs.render('proposal', { headerTitle: '頁首的委員會' });
   assert.match(proposal, /提案單位<\/th><td class="field-value"><\/td>/);
   const decisions = docs.render('resolutions', { resolutions: [{ text: '已記錄主文', voteAgainst: 0, origin: 'manual' }] });

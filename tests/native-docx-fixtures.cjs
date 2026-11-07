@@ -31,6 +31,7 @@ function environment(overrides = {}) {
   context.window = context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(root, 'document-paragraphs.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'meeting-form.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'native-docx.js'), 'utf8'), context);
   return { api: context.MeetingNativeDocx, requests, context };
 }

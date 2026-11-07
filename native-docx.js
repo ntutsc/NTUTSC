@@ -146,7 +146,7 @@
     return result;
   }
   function categoryLabel(p) { return p.category === 'custom' ? field(p, 'customCategory') || '自訂身分' : p.category === 'present_copy' ? '出席及副本' : p.category === 'observer' ? '列席' : p.category === 'copy' ? '副本' : ''; }
-  function rosterText(data, category) { return participants(data).filter(p => p.category === category || p.category === 'present_copy' && ['present', 'copy'].includes(category) || p.category === 'custom' && category === 'present').map(p => [p.category === 'custom' ? '（' + categoryLabel(p) + '）' : '', field(p, 'role', 'unit'), text(p.name)].filter(Boolean).join(' ')).join('、'); }
+  function rosterText(data, category) { return participants(data).filter(p => p.category === category || category === 'copy' && p.copy === true || p.category === 'present_copy' && ['present', 'copy'].includes(category) || p.category === 'custom' && category === 'present').map(p => [p.category === 'custom' ? '（' + categoryLabel(p) + '）' : '', text(p.name)].filter(Boolean).join(' ')).join('、'); }
   function formatDate(value, calendar = 'auto') {
     value = text(value);
     const m = value.match(/^(?:民國|中華民國|西元)?\s*(\d{2,4})\s*[/年.\-]\s*(\d{1,2})\s*[/月.\-]\s*(\d{1,2})\s*日?$/);
@@ -183,6 +183,15 @@
       let withinFirst = false; for (let p = run.parentNode; p; p = p.parentNode) if (p === firstTable) withinFirst = true;
       const size = kind === 'notice' || kind === 'signin' && withinFirst ? '28' : '24';
       for (const tag of ['sz', 'szCs']) setAttr(ensure(rpr, 'w', tag), 'w', 'val', size);
+    }
+  }
+  function heavyOuterFrame(root) {
+    const body=find(root,'w:body');
+    for(const table of children(body,'w','tbl')){
+      const borders=ensure(ensure(table,'w','tblPr',true),'w','tblBorders');
+      const edge=(parent,side)=>{const b=ensure(parent,'w',side);for(const [key,value]of Object.entries({val:'single',sz:'18',space:'0',color:'000000'}))setAttr(b,'w',key,value);};
+      for(const side of ['top','left','bottom','right'])edge(borders,side);
+      const tableRows=rows(table);tableRows.forEach((row,ri)=>{const cs=cells(row);cs.forEach((cell,ci)=>{const sides=[];if(ri===0)sides.push('top');if(ri===tableRows.length-1)sides.push('bottom');if(ci===0)sides.push('left');if(ci===cs.length-1)sides.push('right');if(sides.length){const cb=ensure(ensure(cell,'w','tcPr',true),'w','tcBorders');sides.forEach(side=>edge(cb,side));}});});
     }
   }
   function preserveTableLayout(root) {
@@ -247,9 +256,9 @@
     const when = datetimeLabel(data), present = rosterText(data, 'present'), observers = rosterText(data, 'observer'), signatures = {};
     if (kind === 'notice') {
       const ps = children(body, 'w', 'p');
-      fillLabeledParagraph(ps[1], '受文者：', field(data, 'recipient'));
+      fillLabeledParagraph(ps[1], '受文者：', field(data, 'recipient')||'同出席者');
       fillLabeledParagraph(ps[3], '發文日期：', formatDate(field(data, 'issueDate')));
-      fillLabeledParagraph(ps[4], '發文字號：', field(data, 'issueNumber') || (code ? `北科大學自(　)議字第 ${code} 號` : ''));
+      fillLabeledParagraph(ps[4], '發文字號：', field(data, 'issueNumber') || (code ? `北科大學字第 ${code} 號` : ''));
       fillLabeledParagraph(ps[5], '速別：', field(data, 'priority')); fillLabeledParagraph(ps[6], '附件：', attachmentText(data));
       const values = [name, field(data, 'reason'), code, when, field(data, 'location'), field(data, 'chair'), field(data, 'recorder'), present, observers, rosterText(data, 'copy'), field(data, 'noticeNotes', 'notes')];
       values.forEach((v, ri) => { const p = slot(table, ri, 1, v); if (ri === 5 || ri === 6) signatures[ri === 5 ? 'chair' : 'recorder'] = p; });
@@ -286,7 +295,7 @@
       if (kind === 'resolutions') paragraphSlot(table, 11, 1, decisions(data), 1);
       for (const [role, col] of [['proposer', 1], ['procedure', 3], ['chair', 5]]) signatures[role] = find(cells(rows(table)[12])[col], 'w:p');
     } else if (kind === 'minutes') {
-      let attendee = field(data, 'actualAttendees'); const observer = field(data, 'actualObservers'); if (observer) attendee += (attendee ? '\n' : '') + '列席：' + observer;
+      let attendee = field(data, 'actualAttendees') || (field(data, 'attendanceCount', 'actualCount') ? '' : present); const observer = field(data, 'actualObservers') || observers; if (observer) attendee += (attendee ? '\n' : '') + '列席：' + observer;
       const countValues = [field(data, 'expectedCount'), field(data, 'attendanceCount', 'actualCount'), field(data, 'absentCount')];
       const counts = countValues.some(Boolean) ? countValues.join(' / ') : '';
       const values = [name, field(data, 'meetingKind'), when, field(data, 'location'), field(data, 'convener'), field(data, 'chair'), field(data, 'recorder'), attendee, counts];
@@ -363,6 +372,7 @@
       let role = field(stamp, 'role'); if (role === 'program') role = 'procedure';
       if (!signatures[role]) continue;
       const url = field(stamp, 'dataUrl', 'processedDataUrl', 'image'); if (!url) continue;
+      if(/^cosigner/.test(stamp.role||''))continue;
       const info = imageInfo(url), digest = await global.crypto.subtle.digest('SHA-256', info.raw);
       const sha = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
       let filename = `meeting_stamp_${i + 1}_${sha}.${info.ext}`; while (zip.file('word/media/' + filename)) filename = 'x_' + filename;
@@ -440,7 +450,7 @@
       zip.file('[Content_Types].xml', xmlBytes(content), { date: FIXED_DATE, createFolders: false });
     }
     const firstRow = rows(children(header, 'w', 'tbl')[0])[0], headerCells = cells(firstRow);
-    patchHeaderParagraph(children(headerCells[0], 'w', 'p')[0], field(data, 'headerTitle'));
+    patchHeaderParagraph(children(headerCells[0], 'w', 'p')[0], global.MeetingForm?global.MeetingForm.headerTitle(data):field(data,'headerTitle'));
     patchHeaderParagraph(children(headerCells[1], 'w', 'p')[0], '國立臺北科技大學-學生議會');
     const code = field(data, 'reference', 'documentNo', 'meetingCode', 'referenceNo');
     let numberP = children(header, 'w', 'p').find(p => /議.*SC|SC\s*-/.test(pText(p)));
@@ -498,7 +508,7 @@
     const zip = await global.JSZip.loadAsync(await templateBytes(kind));
     const root = parseXml(await zip.file('word/document.xml').async('string'));
     await repeatRealHeader(zip, root, data); const signatures = fill(root, kind, data);
-    normalizeBodyTypography(root, kind); preserveTableLayout(root); await addStamps(zip, root, kind, data, signatures); zip.file('word/document.xml', xmlBytes(root), { date: FIXED_DATE, createFolders: false });
+    normalizeBodyTypography(root, kind); preserveTableLayout(root); heavyOuterFrame(root); await addStamps(zip, root, kind, data, signatures); zip.file('word/document.xml', xmlBytes(root), { date: FIXED_DATE, createFolders: false });
     await enforceTypeface(zip);
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
   }
