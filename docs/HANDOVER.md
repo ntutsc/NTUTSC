@@ -53,3 +53,9 @@
 ## 代表聯絡方式交接
 
 依 [學生代表聯絡方式](REPRESENTATIVE-CONTACTS.md) 核對每位有效代表的公開信箱、電話及其他方法。換屆先核對資料，再調整代表資格；聯絡資料不會從登入信箱自動帶入。備份 D1 時包含 representative_contacts 表，勿將正式聯絡名單提交 GitHub。
+
+## 議案、法規與會期查詢
+
+在議會會議資料管理逐筆新增議案、勾選可公開項目、儲存後確認發布會議。撤下會議會一併撤下所屬議案；舊快照無議案時須由承辦人補登。六寶主旨可帶入草稿。公開查詢入口為 /public/bills。
+
+/public/calendar 直接嵌入 Google 公開日曆，使用 Asia/Taipei。換屆請將 COUNCIL_PUBLIC_CALENDAR_ID 設為已開放訪客查閱的議會日曆識別碼，在無痕視窗確認可見範圍。會議新增、改期及取消請在來源 Google 日曆辦理。/public/regulations 預留法規入口；COUNCIL_REGULATIONS_URL 填入正式 HTTPS 網址後重新部署即可啟用。

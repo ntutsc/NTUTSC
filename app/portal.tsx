@@ -3,6 +3,9 @@ import {posterApplication, publicHttps, venueService} from './portal-services';
 import './portal.css';
 
 const publicLinks = [
+  ['/public/bills','議案查詢','依案號、關鍵字、委員會及審議狀態查詢'],
+  ['/public/calendar','會議時間查詢','依日期查看議會 Google 日曆'],
+  ['/public/regulations','法規資料庫','學生自治法規查閱入口'],
   ['/public/council','議會會議資訊','查閱議會及委員會公開的會議摘要與附件'],
   ['/public','校級會議資訊','閱讀學生代表提交並確認公開的回報'],
   ['/public/council/attendance','議會出席統計','依議員、委員會及日期查看個人出席率'],
