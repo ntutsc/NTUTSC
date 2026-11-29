@@ -35,6 +35,11 @@ async function buffered(path,options){const r=await dispatch(base+path,{...optio
 async function get(path,user){return buffered(path,{headers:headers(user),redirect:'manual'});}
 async function post(path,data,user,origin=base){return buffered(path,{method:'POST',headers:{...headers(user),Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)});}
 async function mcp(name,user){const response=await post('/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{}}},user);assert.equal(response.status,200);return response.json();}
+assert.equal((await get('/api/google/workspace-archive')).status,401);
+assert.equal((await get('/api/google/workspace-archive','stranger')).status,403);
+const initialArchive=await (await get('/api/google/workspace-archive','owner')).json();
+assert.equal(initialArchive.status,'ready');
+assert.equal((await post('/api/google/workspace-archive?action=start',{},'owner','https://other.example')).status,403);
 let state=await (await get('/api/council','owner')).json();
 if(state.setup)assert.equal((await post('/api/council',{action:'setup',confirm:true,name:'測試管理員'},'owner')).status,200);
 for(const path of ['/','/public','/public/attendance','/api/reports?public=1','/api/attendance'])assert.equal((await get(path)).status,200,path);
