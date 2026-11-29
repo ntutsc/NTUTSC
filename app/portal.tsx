@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers';
-import {posterApplication, publicHttps, venueService} from './portal-services';
+import {posterApplication, publicHttps, studentRightsService, venueService} from './portal-services';
 import './portal.css';
 
 const publicLinks = [
@@ -30,6 +30,7 @@ export default function Portal() {
     <main className="desk-main"><section className="desk-intro"><div><h1>議會工作台</h1><p>聯絡學生代表、申請校園服務，查閱會議與出席紀錄。</p><a className="desk-link" href="/public/representatives">依系所或社團找代表</a></div><aside aria-labelledby="live-heading"><h2 id="live-heading">會議直播</h2>{live?<a className="desk-link" href={live} target="_blank" rel="noreferrer">開啟會議直播</a>:<p>目前尚未公告直播連結。</p>}</aside></section>
     <section id="services"><h2>學生服務</h2><LinkGrid links={[
       ['/public/representatives','代表聯絡與分工','依姓名、主責系所或社團找聯絡窗口'],
+      [studentRightsService,'學權案件進度追蹤與反映','向學生會反映學權問題，查詢案件處理進度'],
       [posterApplication,'B1 海報張貼申請','開啟學生自治會海報張貼申請表'],
       [venueService,'場地管理系統','開啟議會場地管理與借用入口'],
     ]}/></section><section id="records"><h2>會議資訊公開</h2><LinkGrid links={publicLinks}/></section>
