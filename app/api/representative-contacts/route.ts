@@ -7,7 +7,8 @@ import {getReportAccess,accessDenied,listReportAccess,privateHeaders} from '../.
 import {normalizeEmail} from '../../access-policy';
 import {cleanContact,contactProjection} from '../../../lib/representative-contacts.mjs';
 async function directoryMembers(){
- const roster=publishedDirectory((env as unknown as Record<string,string>).PUBLIC_REPRESENTATIVE_DIRECTORY);
+ const config=env as unknown as Record<string,string>;
+ const roster=publishedDirectory(config.PUBLIC_REPRESENTATIVE_DIRECTORY,config.PUBLIC_REPRESENTATIVE_SOCIALS);
  return sessionMembers(await listReportAccess(),roster) as Array<{name:string;email:string;state:string;published?:{contactEmail:string;phone:string;departments:string[];clubs:string[]}}>;
 }
 export async function GET(req:Request){
@@ -16,7 +17,7 @@ export async function GET(req:Request){
  const members=await directoryMembers(),admin=access?.role==='admin';
  const visible=publicView||admin?members:members.filter(m=>m.email===normalizeEmail(access!.user!.email));
  const rows=publicView||admin?await getDb().select().from(representativeContacts):await getDb().select().from(representativeContacts).where(eq(representativeContacts.email,normalizeEmail(access!.user!.email)));
- const profiles=visible.map(m=>{const row=rows.find(r=>r.email===m.email),safe={...contactProjection(m,row??(m.published?{data:JSON.stringify(m.published)}:null)),departments:m.published?.departments||[],clubs:m.published?.clubs||[]};return publicView?safe:{...safe,email:m.email,revision:row?.revision||0};});
+ const profiles=visible.map(m=>{const row=rows.find(r=>r.email===m.email),safe={...contactProjection(m,row),departments:m.published?.departments||[],clubs:m.published?.clubs||[]};return publicView?safe:{...safe,email:m.email,revision:row?.revision||0};});
  return Response.json(publicView?profiles:{admin,profiles},{headers:privateHeaders});
 }
 export async function POST(req:Request){
@@ -26,6 +27,11 @@ export async function POST(req:Request){
  const email=normalizeEmail(input.email);if(access.role!=='admin'&&email!==normalizeEmail(access.user.email))return Response.json({error:'只能修改自己的聯絡方式。'},{status:403,headers:privateHeaders});
  const member=(await directoryMembers()).find(m=>m.email===email&&m.state==='active');if(!member)return Response.json({error:'此帳號目前不是有效學生代表。'},{status:403,headers:privateHeaders});
  const [old]=await getDb().select().from(representativeContacts).where(eq(representativeContacts.email,email));if((old?.revision||0)!==input.revision)return Response.json({error:'聯絡資料已更新，請重新載入後核對。'},{status:409,headers:privateHeaders});
+ // 舊分頁送出的表單缺少社群欄位，保留當前設定。
+ const previous=contactProjection(member,old);
+ for(const key of ['lineId','instagram'] as const){
+   if(!Object.hasOwn(input.contact,key)) data[key]=previous[key];
+ }
  const updated=new Date().toISOString(),values={email,revision:input.revision+1,data:JSON.stringify(data),updated};
  if(old){const changed=await getDb().update(representativeContacts).set(values).where(and(eq(representativeContacts.email,email),eq(representativeContacts.revision,input.revision))).returning({email:representativeContacts.email});if(!changed.length)return Response.json({error:'聯絡資料已更新，請重新載入後核對。'},{status:409,headers:privateHeaders});}
  else try{await getDb().insert(representativeContacts).values(values);}catch{return Response.json({error:'聯絡資料可能已建立，請重新載入後核對。'},{status:409,headers:privateHeaders});}
