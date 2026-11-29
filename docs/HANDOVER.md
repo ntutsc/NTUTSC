@@ -59,3 +59,7 @@
 在議會會議資料管理逐筆新增議案、勾選可公開項目、儲存後確認發布會議。撤下會議會一併撤下所屬議案；舊快照無議案時須由承辦人補登。六寶主旨可帶入草稿。公開查詢入口為 /public/bills。
 
 /public/calendar 直接嵌入 Google 公開日曆，使用 Asia/Taipei。換屆請將 COUNCIL_PUBLIC_CALENDAR_ID 設為已開放訪客查閱的議會日曆識別碼，在無痕視窗確認可見範圍。會議新增、改期及取消請在來源 Google 日曆辦理。/public/regulations 預留法規入口；COUNCIL_REGULATIONS_URL 填入正式 HTTPS 網址後重新部署即可啟用。
+
+## 各會議學生代表名單
+
+公開入口 /public/meeting-representatives 列出學年度、會議名稱、代表姓名及原表註記。換屆時，以校方 Google Drive 核定名冊更新 PUBLIC_MEETING_REPRESENTATIVES 後部署。格式為 {"year":"115","meetings":[{"title":"範例會議","note":"","members":[["範例代表","優先"]]}]}。姓名需與代表聯絡頁一致，才能連到對應聯絡資料。此設定會隨全站業務資料歸檔。

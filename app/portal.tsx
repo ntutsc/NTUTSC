@@ -3,6 +3,7 @@ import {posterApplication, publicHttps, studentRightsService, venueService} from
 import './portal.css';
 
 const publicLinks = [
+  ['/public/meeting-representatives','各會議學生代表名單','查詢各校級會議及委員會的學生代表'],
   ['/public/bills','議案查詢','依案號、關鍵字、委員會及審議狀態查詢'],
   ['/public/calendar','會議時間查詢','依日期查看議會 Google 日曆'],
   ['/public/regulations','法規資料庫','學生自治法規查閱入口'],
