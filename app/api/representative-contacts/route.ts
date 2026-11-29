@@ -17,7 +17,9 @@ export async function GET(req:Request){
  const members=await directoryMembers(),admin=access?.role==='admin';
  const visible=publicView||admin?members:members.filter(m=>m.email===normalizeEmail(access!.user!.email));
  const rows=publicView||admin?await getDb().select().from(representativeContacts):await getDb().select().from(representativeContacts).where(eq(representativeContacts.email,normalizeEmail(access!.user!.email)));
- const profiles=visible.map(m=>{const row=rows.find(r=>r.email===m.email),safe={...contactProjection(m,row),departments:m.published?.departments||[],clubs:m.published?.clubs||[]};return publicView?safe:{...safe,email:m.email,revision:row?.revision||0};});
+ const rightsContactEmail=normalizeEmail((env as unknown as Record<string,string>).STUDENT_RIGHTS_CONTACT_EMAIL || '');
+ const profiles=visible.map(m=>{const row=rows.find(r=>r.email===m.email),safe={...contactProjection(m,row),departments:m.published?.departments||[],clubs:m.published?.clubs||[]};return {...safe,isRightsContact:!!rightsContactEmail&&normalizeEmail(m.published?.contactEmail||m.email)===rightsContactEmail,...(publicView?{}:{email:m.email,revision:row?.revision||0})};});
+ if(publicView) profiles.sort((a,b)=>Number(b.isRightsContact)-Number(a.isRightsContact));
  return Response.json(publicView?profiles:{admin,profiles},{headers:privateHeaders});
 }
 export async function POST(req:Request){

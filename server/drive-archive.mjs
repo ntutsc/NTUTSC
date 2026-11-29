@@ -88,7 +88,7 @@ export function createDriveArchive({authorize=requireGoogleConnection, access=wo
         body=JSON.stringify({table:source,row:page});
       }else if(!state.configuration){
         name='工作台名單設定.json';source='工作台設定';type='application/json';
-        const keys=['REPORT_REPRESENTATIVES','REPORT_ADMIN_EMAILS','WORKSPACE_ADMIN_EMAILS','PUBLIC_REPRESENTATIVE_DIRECTORY','PUBLIC_REPRESENTATIVE_SOCIALS','PUBLIC_MEETING_REPRESENTATIVES','COUNCIL_LIVE_URL'];
+        const keys=['REPORT_REPRESENTATIVES','REPORT_ADMIN_EMAILS','WORKSPACE_ADMIN_EMAILS','PUBLIC_REPRESENTATIVE_DIRECTORY','PUBLIC_REPRESENTATIVE_SOCIALS','STUDENT_RIGHTS_CONTACT_EMAIL','PUBLIC_MEETING_REPRESENTATIVES','COUNCIL_LIVE_URL'];
         body=JSON.stringify(Object.fromEntries(keys.filter(k=>env[k]).map(k=>[k,env[k]])));
         state.configuration=true;
       }else if(!state.filesDone){
