@@ -143,31 +143,13 @@ test('人數與簽到錯誤不推定受邀者實際出席，也不執行成會�
   assert.ok(!JSON.stringify(rules.evaluate(data)).includes('已成會'));
 });
 
-test('統一蓋章提示按文件與角色核對，不要求未啟用的文件', () => {
-  const stamp = (role, documents = ['establishment']) => ({ role, documents, dataUrl: 'data:image/png;base64,example' });
-  const data = { ...valid(), signatureMethod: 'stamp', stamps: [stamp('convener')] };
-  const warnings = rules.evaluate(data).filter(item => item.code.startsWith('INCOMPLETE_STAMPS_'));
-  assert.equal(warnings.length, 1);
-  assert.deepEqual(warnings[0].documents, ['establishment']);
-  assert.match(warnings[0].message, /程序委員會主委、議長/);
-  assert.ok(!codes(data).some(code => code.startsWith('INCOMPLETE_COSIGNER_STAMPS')));
-  data.stamps.push(stamp('procedure'), stamp('chair'), stamp('cosigner1'), stamp('cosigner2'), stamp('cosigner3'));
-  assert.deepEqual(rules.evaluate(data), []);
-  data.signatureMethod = 'handwritten';
-  assert.ok(codes(data).includes('MIXED_SIGNATURE_METHOD'));
-  data.stamps = [stamp('chair', [])];
-  assert.ok(!codes(data).includes('MIXED_SIGNATURE_METHOD'));
-  data.signatureMethod = 'stamp';
-  assert.ok(codes(data).includes('STAMPS_NOT_PLACED'));
-});
-
-test('舊連署簽章不再要求補章，也不啟用文件的蓋章檢查', () => {
-  const data = { ...valid(), signatureMethod: 'stamp', stamps: [{ role: 'cosigner1', documents: ['proposal'], dataUrl: 'image' }] };
-  const messages = rules.evaluate(data);
-  assert.ok(!messages.some(item => /INCOMPLETE_(?:COSIGNER_)?STAMPS/.test(item.code)));
-  assert.ok(!messages.some(item => item.code.includes('ESTABLISHMENT')));
-  data.signatureMethod = 'handwritten';
-  assert.ok(!codes(data).includes('INCOMPLETE_COSIGNER_STAMPS_PROPOSAL'));
+test('列印後簽章不檢查草稿中的舊圖片', () => {
+  const legacy = [{ role: 'chair', documents: ['minutes'], dataUrl: 'image' }];
+  for (const signatureMethod of ['handwritten', 'stamp']) {
+    for (const stamps of [[], legacy]) {
+      assert.deepEqual(rules.evaluate({ ...valid(), signatureMethod, stamps }), []);
+    }
+  }
 });
 
 test('每則檢查都有可定位欄位、層級與六寶文件識別碼', () => {

@@ -7,7 +7,7 @@
   let state = blank(), db = null, saveTimer, syncTimer, saveSequence = 0, toastTimer;
   let view = 'details', documentType = 'notice', mediaFile = null, mediaURL = null, speechController = null;
   let ready = false, loadingExcel = null, persistenceMode = 'memory';
-  let stampEditor = null, personnelPicker = null, formControls = null;
+  let personnelPicker = null, formControls = null;
   const cloudRequests = { personnel: null, numbers: null };
   let cloudTimer = null;
   let aiDraft = null;
@@ -183,7 +183,7 @@
     }
     minutesBody = MeetingCore.attachResolutionDetails(minutesBody, state.resolutions);
     const adjourn = state.adjournTime.trim() ? MeetingCore.parseMeetingDateTime('2000/01/01', state.adjournTime, 'gregorian') : null;
-    return { ...state, minutesBody, adjournTime: adjourn?.valid ? adjourn.time24 : state.adjournTime, stamps: MeetingStamps.sanitize(state.stamps).filter(p=>!/^cosigner/.test(p.role)), headerTitle:window.MeetingForm?MeetingForm.headerTitle(state):state.headerTitle, issueNumber:window.MeetingForm?MeetingForm.issueNumber(state):state.issueNumber, recipient:state.recipient||'同出席者', dateTimeLabel, proposalDateTimeLabel, issueDate: normalizeDate(state.issueDate), proposalDate: normalizeDate(state.proposalDate), actualCount: state.attendanceCount, participants,
+    return { ...state, minutesBody, adjournTime: adjourn?.valid ? adjourn.time24 : state.adjournTime, stamps: [], headerTitle:window.MeetingForm?MeetingForm.headerTitle(state):state.headerTitle, issueNumber:window.MeetingForm?MeetingForm.issueNumber(state):state.issueNumber, recipient:state.recipient||'同出席者', dateTimeLabel, proposalDateTimeLabel, issueDate: normalizeDate(state.issueDate), proposalDate: normalizeDate(state.proposalDate), actualCount: state.attendanceCount, participants,
       attendees: participants.filter(person => ['present','present_copy','custom'].includes(person.category)).map(person => person.name).join('、'), observers: participants.filter(person => person.category === 'observer').map(person => person.name).join('、'), copyRecipients: participants.filter(person => person.copy||['copy','present_copy'].includes(person.category)).map(person => person.name).join('、'),
       dateDisplay: parsed.valid ? dateTimeLabel : [state.date, state.time].filter(Boolean).join(' '),
       minutesText: state.minutesText
@@ -920,7 +920,7 @@
     $('documentTitle').textContent = MeetingDocuments.types.find(type => type.id === documentType).label + ' · A4 文件預覽';
     $('documentPreview').innerHTML = MeetingDocuments.render(documentType, documentData());
   }
-  function renderAll() { renderSharedLinks(); renderRegulations(); renderCloudSources(true); syncPersonnelPicker(); renderFields(); renderRoster(); renderAttachments(); renderDeliveryContacts(); renderResolutions(); renderAgendaNotes(); renderRecordAI(); if (window.MeetingAIServices) MeetingAIServices.refresh(); if (stampEditor) stampEditor.setValue(state.stamps.filter(p=>!/^cosigner/.test(p.role))); if (view === 'preview') renderPreview(); }
+  function renderAll() { renderSharedLinks(); renderRegulations(); renderCloudSources(true); syncPersonnelPicker(); renderFields(); renderRoster(); renderAttachments(); renderDeliveryContacts(); renderResolutions(); renderAgendaNotes(); renderRecordAI(); if (window.MeetingAIServices) MeetingAIServices.refresh(); if (view === 'preview') renderPreview(); }
   const viewCopy = { details: ['會議資料', '讓每一場會議，都有條有理。', '填好一次會議資料，串起會前準備、會中紀錄與會後決議。'], record: ['逐字稿與紀錄', '把會議的每個重點，留下來。', '上傳影音轉成逐字稿，核對紀錄，再確認每一項決議。'], preview: ['六寶預覽', '會議六寶，準備就緒。', '同一份會議資料，產生六份一致的文件。檢查完成後即可匯出。'] };
   function switchView(next) {
     if (!viewCopy[next]) return; flushResolutionSync(); view = next;
@@ -955,7 +955,7 @@
     flushResolutionSync();
     if (!(await checkNativeExport())) { toast($('nativeExportStatus').textContent, true); return; }
     const buttons = [$('downloadDocx'), $('downloadAllDocx')]; buttons.forEach(button => { button.disabled = true; });
-    $('nativeExportStatus').textContent = type === 'all' ? '正在將資料與電子印章填入六份原始公版…' : '正在填入原始公版…';
+    $('nativeExportStatus').textContent = type === 'all' ? '正在將會議資料填入六份原始公版…' : '正在填入原始公版…';
     try {
       // Freeze the export values while the blank source templates are loading.
       const exportData = JSON.parse(JSON.stringify(documentData()));
@@ -963,7 +963,7 @@
       const exportName = filename(label);
       const result = await MeetingNativeDocx.generate(type, exportData);
       if (!(result instanceof Blob) || !result.size) throw new Error('Word 文件未成功產生，請重新整理網頁後重試。');
-      download(result, exportName); $('nativeExportStatus').textContent = '已匯出原公版 ' + (type === 'all' ? '六份 Word 文件。' : 'Word 文件。') + '請開啟核對內容及簽章位置。'; toast('原公版 Word 已匯出，電子印章已依勾選文件放入。');
+      download(result, exportName); $('nativeExportStatus').textContent = '已匯出原公版 ' + (type === 'all' ? '六份 Word 文件。' : 'Word 文件。') + '請開啟核對內容及簽章位置。'; toast('原公版 Word 已匯出。');
     } catch (error) { $('nativeExportStatus').textContent = error.name === 'TimeoutError' ? '讀取原公版逾時，請確認網路後重試。' : error.message || 'Word 匯出失敗，請備份專案後重新整理網頁再試。'; toast($('nativeExportStatus').textContent, true); }
     finally { buttons.forEach(button => { button.disabled = false; }); }
   }
@@ -1057,8 +1057,8 @@
       const saved = snapshot(true); const missing = saved.attachments.some(item => !item.blob);
       for (const item of saved.attachments) { if (item.blob) item.base64 = await blobBase64(item.blob); delete item.blob; }
       const backup = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
-      if (backup.size > 160 * 1024 * 1024) throw new Error('專案超過 160 MB，請減少附件或縮小印章圖片後再備份。');
-      download(backup, filename('專案備份.json')); toast(missing ? '已備份；有附件原檔遺失，只保留檔名，請重新加入。' : '專案已備份，包含會議資料、電子印章與附件；不含影音檔。', missing);
+      if (backup.size > 160 * 1024 * 1024) throw new Error('專案超過 160 MB，請減少附件後再備份。');
+      download(backup, filename('專案備份.json')); toast(missing ? '已備份；有附件原檔遺失，只保留檔名，請重新加入。' : '專案已備份，包含會議資料與附件；不含影音檔。', missing);
     } catch (error) { toast('備份失敗：' + error.message, true); } finally { button.disabled = false; }
   }
   async function importProject(file) {
@@ -1159,7 +1159,7 @@
     $('templateGuideButton').addEventListener('click', () => $('templateGuideDialog').showModal()); $('closeTemplateGuide').addEventListener('click', () => $('templateGuideDialog').close()); $('closeReference').addEventListener('click', () => $('referenceDialog').close());
     $('templateGuideContent').addEventListener('click', event => { const button = event.target.closest('[data-source-reference]'); if (button) { $('templateGuideDialog').close(); openReference(button.dataset.sourceReference); } });
     $('viewReference').addEventListener('click', () => openReference(documentType));
-    $('templateCheckList').addEventListener('click', event => { const button = event.target.closest('[data-check-field]'); if (!button) return; const target = $(({ stamps: 'stampCard' })[button.dataset.checkField] || button.dataset.checkField); if (!target) return; const section = target.closest('.workspace-view'); if (section) switchView(section.id.replace('view-', '')); target.scrollIntoView({ behavior: 'smooth', block: 'center' }); (target.matches('input,textarea,select') ? target : target.querySelector('input,textarea,select,button'))?.focus({ preventScroll: true }); });
+    $('templateCheckList').addEventListener('click', event => { const button = event.target.closest('[data-check-field]'); if (!button) return; const target = $(button.dataset.checkField); if (!target) return; const section = target.closest('.workspace-view'); if (section) switchView(section.id.replace('view-', '')); target.scrollIntoView({ behavior: 'smooth', block: 'center' }); (target.matches('input,textarea,select') ? target : target.querySelector('input,textarea,select,button'))?.focus({ preventScroll: true }); });
     $('applyPriority').addEventListener('click', () => { const suggestion = MeetingTemplateRules.suggestPriority(state); if (suggestion) { state.priority = suggestion.value; invalidateCompletion(); $('priority').value = suggestion.value; renderTemplateChecks(); saveSoon(); } });
     for (const id of ['procedureConfirmed', 'nextMeetingConfirmed']) $(id).addEventListener('change', event => { state[id] = event.target.checked; invalidateCompletion(); renderTemplateChecks(); saveSoon(); });
     $('firstProposal').addEventListener('click', () => { state.previousCode = '無'; invalidateCompletion(); $('previousCode').value = '無'; renderTemplateChecks(); saveSoon(); });
@@ -1257,7 +1257,6 @@
   async function init() {
     const style = document.createElement('style'); style.textContent = MeetingDocuments.styles; document.head.append(style);
     $('app').inert = true; await openStorage(); if(window.MeetingForm)MeetingForm.upgrade(state);
-    stampEditor = MeetingStamps.mount($('stampEditor'), { initial: state.stamps.filter(p=>!/^cosigner/.test(p.role)), onChange: next => { state.stamps = next; invalidateCompletion(); renderTemplateChecks(); saveSoon(); if (view === 'preview') renderPreview(); }, onError: message => toast(typeof message === 'string' ? message : message.message, true) });
     personnelPicker=MeetingPersonnel.mount($('personnelPicker'),{directory:state.personnelDirectory,selected:state.personnelSelection,onChange:personnelChanged,onError:error=>toast(error.message||String(error),true)});
     if(window.MeetingForm)formControls=MeetingForm.mount({getState:()=>state,getParticipants:allParticipants,getDirectory:()=>state.personnelDirectory,onChange:fieldChanged,onAutofill:()=>{invalidateCompletion();state.minutesReviewed=false;$('minutesReviewed').checked=false;},onRosterChange:()=>{renderRoster();renderDeliveryContacts();}});
     renderAll(); bindEvents(); ready = true; $('app').inert = false;

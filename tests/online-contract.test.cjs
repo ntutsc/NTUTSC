@@ -54,7 +54,8 @@ test('整合頁面沒有遺漏或重複的靜態欄位與操作元件', () => {
   const defined = new Set(ids);
   const used = [...read('app.js').matchAll(/\$\(['"]([^'"]+)['"]\)/g)].map(match => match[1]);
   for (const id of used) assert.ok(defined.has(id), `Missing #${id}`);
-  for (const id of ['mediaFile', 'startTranscription', 'cancelTranscription', 'downloadDocx', 'downloadAllDocx', 'exportProject', 'projectFile', 'stampEditor']) assert.ok(defined.has(id), id);
+  for (const id of ['mediaFile', 'startTranscription', 'cancelTranscription', 'downloadDocx', 'downloadAllDocx', 'exportProject', 'projectFile']) assert.ok(defined.has(id), id);
+  for (const id of ['stampEditor', 'stampCard']) assert.ok(!defined.has(id), id);
 });
 
 test('原有文件與影音仍在瀏覽器處理，雲端功能只走明確授權的獨立寄送模組', () => {

@@ -53,15 +53,6 @@
     var base = '會議六寶公版/SC-1900xx 114年 會議名稱 ' + sourceNames[item.id];
     return { id: item.id, docx: base + '.docx', pdf: base + '.pdf' };
   });
-  var signatureRoles = {
-    establishment: ['convener', 'procedure', 'chair'],
-    proposal: ['proposer', 'procedure', 'chair'],
-    resolutions: ['proposer', 'procedure', 'chair'],
-    minutes: ['recorder', 'secretary', 'chair']
-  };
-  var roleLabels = { convener: '召集人', procedure: '程序委員會主委', chair: '議長', proposer: '提案人', recorder: '會議紀錄', secretary: '秘書長' };
-  var documentLabels = {};
-  guidance.forEach(function (item) { documentLabels[item.id] = item.label; });
 
   function text(value) { return value == null ? '' : String(value).normalize('NFKC').trim(); }
   function pick(data, keys) {
@@ -195,20 +186,6 @@
       if (counts.attendanceCount !== undefined && recordedVotes > counts.attendanceCount) add('RESOLUTION_VOTES_EXCEED_ATTENDANCE', 'warning', 'resolutionList', prefix + '已填票數合計 ' + recordedVotes + ' 人，超過目前實到 ' + counts.attendanceCount + ' 人，請核對表決範圍與簽到資料；此提示不判定決議是否通過。', ['resolutions', 'minutes']);
     });
 
-    var stamps = (Array.isArray(data.stamps) ? data.stamps : []).filter(function (stamp) { return stamp && !/^cosigner/.test(stamp.role||'') && stamp.active !== false && stamp.enabled !== false && text(stamp.dataUrl) && (!Array.isArray(stamp.documents) || stamp.documents.length); });
-    if (data.signatureMethod === 'handwritten' && stamps.length) add('MIXED_SIGNATURE_METHOD', 'warning', 'signatureMethod', '目前選擇統一手寫簽章，但仍有電子印章套用至文件。公版要求簽章方式統一，請確認使用方式。', ['establishment', 'proposal', 'resolutions', 'minutes']);
-    if (data.signatureMethod === 'stamp') {
-      if (!stamps.length) add('STAMPS_NOT_PLACED', 'warning', 'stamps', '目前選擇統一蓋章，尚未放置電子印章；可先匯出草稿或列印後依流程蓋章。', ['establishment', 'proposal', 'resolutions', 'minutes']);
-      Object.keys(signatureRoles).forEach(function (document) {
-        var roles = signatureRoles[document];
-        var hasCosigners = document === 'establishment' || document === 'proposal';
-        var applicable = stamps.filter(function (stamp) { return (roles.includes(stamp.role) || (hasCosigners && /^cosigner[123]$/.test(stamp.role))) && (!Array.isArray(stamp.documents) || stamp.documents.includes(document)); });
-        if (!applicable.length) return;
-        var missing = roles.filter(function (role) { return !applicable.some(function (stamp) { return stamp.role === role; }); });
-        if (missing.length) add('INCOMPLETE_STAMPS_' + document.toUpperCase(), 'warning', 'stamps', documentLabels[document] + '已放置部分電子印章，尚缺' + missing.map(function (role) { return roleLabels[role]; }).join('、') + '；請確認蓋章方式一致並補上簽章日期。', [document]);
-
-      });
-    }
     return messages;
   }
 

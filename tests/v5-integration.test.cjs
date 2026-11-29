@@ -49,7 +49,7 @@ function environment(saved) {
   const source = readApp();
   const end = source.lastIndexOf('  init().catch(');
   assert.ok(end > 0);
-  const exposed = source.slice(0, end) + '  globalThis.__app = { init, blank, sanitize, snapshot, setProject, addMaterials, renderAll, renderDeliveryContacts, renderDeliveryPreview, fieldChanged, importRoster, syncFromMinutes, invalidateCompletion, allParticipants, get state(){return state;} };\n})();';
+  const exposed = source.slice(0, end) + '  globalThis.__app = { init, blank, sanitize, snapshot, documentData, setProject, addMaterials, renderAll, renderDeliveryContacts, renderDeliveryPreview, fieldChanged, importRoster, syncFromMinutes, invalidateCompletion, allParticipants, get state(){return state;} };\n})();';
   vm.runInContext(exposed, vm.createContext(context));
   return { api: context.__app, context, nodes, zones, calls };
 }
@@ -122,12 +122,19 @@ test('missing selected originals block preparation and can be explicitly exclude
   assert.equal(env.api.state.meetingCompleted, false);
 });
 
-test('document-affecting controls reset the completed flag including generated content and stamps', async () => {
+test('舊草稿的簽章圖片可隨備份保存，六寶匯出與預覽一律略過', async () => {
+  const image = require('./native-docx-fixtures.cjs').PNG;
+  const env = await started({ ...draft(), stamps: [{ role: 'chair', documents: ['minutes'], dataUrl: image }] });
+  assert.equal(env.calls.stampOptions, null);
+  assert.equal(env.api.snapshot(true).stamps[0].dataUrl, image);
+  assert.equal(env.api.documentData().stamps.length, 0);
+});
+
+test('document-affecting controls reset the completed flag including generated content', async () => {
   const cases = [
     ['minutesReviewed', async env => { env.nodes.get('minutesReviewed').checked = true; await env.nodes.get('minutesReviewed').emit('change'); }],
     ['firstProposal', env => env.nodes.get('firstProposal').emit('click')],
     ['addResolution', env => env.nodes.get('addResolution').emit('click')],
-    ['stamp editor', async env => { env.calls.stampOptions.onChange([]); }],
     ['roster removal', env => { const button = new Element(); button.dataset.removePerson = '0'; button.closest = () => button; return env.nodes.get('rosterRows').emit('click', { target: button }); }],
     ['roster category', env => { const input = new Element(); input.dataset.rosterIndex = '0'; input.value = 'copy'; return env.nodes.get('rosterRows').emit('change', { target: input }); }]
   ];
