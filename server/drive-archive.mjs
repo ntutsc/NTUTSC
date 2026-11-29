@@ -1,4 +1,5 @@
-import {AppError, ensureSameOrigin, errorResponse, GOOGLE_ARCHIVE_SCOPES, REQUIRED_GOOGLE_ACCOUNT, requireGoogleConnection} from './google-auth.mjs';
+import {AppError, ensureSameOrigin, errorResponse, GOOGLE_ARCHIVE_SCOPES, GOOGLE_REGISTRY_SCOPES, REQUIRED_GOOGLE_ACCOUNT, requireGoogleConnection} from './google-auth.mjs';
+import {archiveSpreadsheetId,indexArchive} from './archive-index.mjs';
 import {workspaceAccess} from './workspace-access.mjs';
 
 const tables = [
@@ -32,7 +33,8 @@ export function createDriveArchive({authorize=requireGoogleConnection, access=wo
       if(action==='start'&&state&&!state.done) return reply(state);
       const root=env.COUNCIL_ARCHIVE_FOLDER_ID;
       if(!root) throw new AppError('NO_FOLDER','尚未設定校方歸檔資料夾。',409);
-      const ctx=await authorize(request,env,{requiredScopes:GOOGLE_ARCHIVE_SCOPES});
+      const spreadsheet=archiveSpreadsheetId(env.COUNCIL_ARCHIVE_SHEET_URL);
+      const ctx=await authorize(request,env,{requiredScopes:spreadsheet?GOOGLE_REGISTRY_SCOPES:GOOGLE_ARCHIVE_SCOPES});
       if(ctx.account!==owner) throw new AppError('ACCOUNT','歸檔帳號與指定學校信箱不符。',403);
       const call=async (url,init={},accepted=[])=>{
         const r=await transport(url,{...init,headers:{Authorization:'Bearer '+ctx.accessToken,...init.headers}});
@@ -117,7 +119,15 @@ export function createDriveArchive({authorize=requireGoogleConnection, access=wo
       const receipt=await (await call(api+'/'+state.nextId+'?fields=id,size,webViewLink')).json();
       if(receipt.id!==state.nextId||Number(receipt.size)!==length) throw new AppError('SIZE_MISMATCH','雲端檔案大小尚未核對成功。',502);
       if(count){state.entries.push([source,name,length,receipt.webViewLink||'https://drive.google.com/open?id='+receipt.id]);[state.nextId]=await ids(1);}
-      else state.done=true;
+      else {
+        if(spreadsheet) {
+          const sheet=await meta(spreadsheet);
+          if(sheet.trashed||sheet.shared||sheet.mimeType!=='application/vnd.google-apps.spreadsheet'||!sheet.parents?.includes(root)||!sheet.owners?.some(o=>o.emailAddress===owner))
+            throw new AppError('INVALID_INDEX','清冊需在指定校方私人資料夾內。',403);
+          await indexArchive(call,spreadsheet,state,receipt.webViewLink||'https://drive.google.com/open?id='+receipt.id);
+        }
+        state.done=true;
+      }
       return save(state);
     }catch(error){if(release)await release().catch(()=>{});return errorResponse(error);}
   };

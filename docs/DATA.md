@@ -46,4 +46,4 @@
 
 首頁直播用 COUNCIL_LIVE_URL 設定完整 HTTPS 網址；清空後顯示尚未公告。海報申請採學生自治會 B1 表單，場地管理系統使用議會提供的網址。兩項外部服務由原管理單位保存申請資料。
 
-學年度名冊使用 PUBLIC_REPRESENTATIVE_DIRECTORY（JSON 陣列，每筆含 name、contactEmail、phone、departments 及 clubs），取自校方 Drive 已核對名冊，僅放核准公開欄位。資料獨立於登入授權，舊有代表已手動儲存的聯絡欄位優先。換屆時更換這份年度名冊並核對停用名單，更新設定後部署。保留班級、學號的原始表放在私人雲端資料夾。歸檔試算表記錄本次盤點；新批次另產生逐檔清冊供補登。
+學年度名冊使用 PUBLIC_REPRESENTATIVE_DIRECTORY（JSON 陣列，每筆含 name、contactEmail、phone、departments 及 clubs），取自校方 Drive 已核對名冊，僅放核准公開欄位。資料獨立於登入授權，舊有代表已手動儲存的聯絡欄位優先。換屆時更換這份年度名冊並核對停用名單，更新設定後部署。保留班級、學號的原始表放在私人雲端資料夾。歸檔試算表記錄本次盤點；新批次另產生逐檔清冊，完成後自動登記到「全站歸檔批次」工作表，附上該批資料夾、檔案數與逐檔清冊連結。COUNCIL_ARCHIVE_SHEET_URL 指向同一私人資料夾中的原生 Google 試算表。
