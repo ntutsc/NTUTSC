@@ -32,7 +32,7 @@
       @bottom-center { content: "− " counter(page) " −"; font: 10pt "Times New Roman", "DFKai-SB", "標楷體", serif; }
     }
     .meeting-document, .meeting-document * { box-sizing: border-box; }
-    .meeting-document { position: relative; isolation: isolate; background: #fff; color: #000; font: 12pt/1.5 "Times New Roman","DFKai-SB","標楷體","BiauKai",serif; overflow-wrap: anywhere; }
+    .meeting-document { position: relative; isolation: isolate; background: #fff; color: #000; font: 12pt/1.5 "Times New Roman","DFKai-SB","標楷體",serif; overflow-wrap: anywhere; }
     .meeting-document .doc-watermark { position: absolute; z-index: -1; pointer-events: none; left: 50%; top: 50%; width: 126.05mm; height: 152.4mm; object-fit: contain; transform: translate(-50%,-50%); opacity: .2; }
     .meeting-document .doc-head { display: flex; justify-content: space-between; align-items: flex-start; min-height: 10mm; font-size: 10pt; line-height: 1.35; }
     .meeting-document .doc-head-right { text-align: right; }

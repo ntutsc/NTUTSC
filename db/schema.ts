@@ -41,6 +41,7 @@ export const documents=sqliteTable('documents',{id:text('id').primaryKey(),revis
 export const numbers=sqliteTable('document_numbers',{seq:integer('seq').primaryKey({autoIncrement:true}),docId:text('doc_id').notNull().unique()});
 
 export const reports=sqliteTable('reports',{id:text('id').primaryKey(),owner:text('owner').notNull(),data:text('data').notNull(),updated:text('updated').notNull()});
+export const reportSessions=sqliteTable('report_sessions',{id:text('id').primaryKey(),data:text('data').notNull()});
 export const reportFiles=sqliteTable('report_files',{id:text('id').primaryKey(),owner:text('owner').notNull(),objectKey:text('object_key').notNull(),name:text('name').notNull(),mime:text('mime').notNull(),size:text('size').notNull(),created:text('created').notNull()});
 export const reportAccess=sqliteTable('report_access',{email:text('email').primaryKey(),name:text('name').notNull(),state:text('state').notNull(),grantedBy:text('granted_by').notNull(),updated:text('updated').notNull()});
 export const representativeContacts=sqliteTable('representative_contacts',{email:text('email').primaryKey(),revision:integer('revision').notNull().default(1),data:text('data').notNull(),updated:text('updated').notNull()});

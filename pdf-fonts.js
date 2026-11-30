@@ -4,7 +4,6 @@
   const bytes=value=>value instanceof Uint8Array?new Uint8Array(value.buffer,value.byteOffset,value.byteLength):new Uint8Array(value);
   const fail=message=>{throw Error(message);};
   const isCJK=char=>/[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff01-\uffef]|[\u{20000}-\u{323af}]/u.test(char);
-  function fontKey(font){const name=String(font.familyName||''),ps=String(font.postscriptName||'');if(name==='DFKai-SB'||name==='標楷體'||/^DFKaiShu-SB/.test(ps))return 'kai';if(name==='Times New Roman'||/^TimesNewRomanPS/.test(ps))return /BoldItalic/i.test(ps)?'timesBoldItalic':/Bold/i.test(ps)?'timesBold':/Italic/i.test(ps)?'timesItalic':'times';return '';}
   // Remove complete PDF text objects, respecting strings, comments and names.
   // Lines, tables, image XObjects, clipping and page geometry remain untouched.
   function stripTextObjects(input){
@@ -24,10 +23,83 @@
     }
     if(textStart>=0)fail('PDF 文字結構不完整，已停止轉檔。');out.push(data.subarray(start));const total=out.reduce((n,p)=>n+p.length,0),result=new Uint8Array(total);let offset=0;for(const part of out){result.set(part,offset);offset+=part.length;}return result;
   }
+  // Type 3 fonts store only the glyphs painted in this document. Canvas uses
+  // normal CSS typesetting, without enumerating fonts or opening any font file.
+  const EM = 256;
+  function createGlyphPainter() {
+    const ctx = root.document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+    const checked = new Set();
+    return (char, family, bold, italic) => {
+      const names = family === 'kai' ? '"DFKai-SB","標楷體"' : '"Times New Roman"';
+      if (!checked.has(family)) {
+        const width = fallback => {
+          ctx.font = '64px ' + names + ',' + fallback;
+          return ctx.measureText('Wiml0123學權').width;
+        };
+        if (Math.abs(width('monospace') - width('sans-serif')) > 0.01)
+          fail('此裝置缺少' + (family === 'kai' ? '標楷體' : 'Times New Roman') + '，請使用已安裝該字型的電腦產生 PDF。');
+        checked.add(family);
+      }
+      const css = (italic?'italic ':'')+(bold?'bold ':'')+EM+'px '+names;
+      ctx.font = css;
+      const m = ctx.measureText(char);
+      const left = Math.ceil(m.actualBoundingBoxLeft)+1, top = Math.ceil(m.actualBoundingBoxAscent)+1;
+      const w = Math.max(1,left+Math.ceil(m.actualBoundingBoxRight)+1);
+      const h = Math.max(1,top+Math.ceil(m.actualBoundingBoxDescent)+1);
+      ctx.canvas.width=w;ctx.canvas.height=h;ctx.font=css;
+      ctx.fillText(char,left,top);
+      const pixels=ctx.getImageData(0,0,w,h).data, stride=Math.ceil(w/8), mask=new Uint8Array(stride*h);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++)
+        if(pixels[(y*w+x)*4+3]>=128)mask[y*stride+(x>>3)] |= 128>>(x%8);
+      return {advance:m.width,left:-left,bottom:top-h,w,h,mask};
+    };
+  }
+  function documentGlyphs(doc,P,paint) {
+    const ctx=doc.context, cache=new Map(), groups=new Map();
+    const reg=x=>ctx.register(x), hex=n=>n.toString(16).padStart(2,'0');
+    const num=n=>+n.toFixed(4);
+    function glyph(char,family,bold,italic) {
+      const style=[family,bold,italic].join(':'), key=style+':'+char;
+      if(cache.has(key))return cache.get(key);
+      const banks=groups.get(style)||[];groups.set(style,banks);
+      let bank=banks[banks.length-1];
+      if(!bank||bank.entries.length>=255){
+        const name=family==='kai'?'DFKai-SB':('TimesNewRomanPS'+(bold||italic?'-':'')+(bold?'Bold':'')+(italic?'Italic':'')+'MT');
+        bank={name,ref:ctx.nextRef(),entries:[],box:[0,0,0,0]};banks.push(bank);
+      }
+      const checkbox=/^[☐☑□✓]$/u.test(char);
+      const g=checkbox?{advance:EM,left:0,bottom:-13,w:205,h:205,mask:[]}:paint(char,family,bold,italic), code=bank.entries.length+1;
+      const bbox=[g.left,g.bottom,g.left+g.w,g.bottom+g.h];
+      bank.box=bank.box.map((v,i)=>i<2?Math.min(v,bbox[i]):Math.max(v,bbox[i]));
+      const maskHex=Array.from(g.mask,hex).join('');
+      const header=num(g.advance)+' 0 '+bbox.join(' ')+' d1\n';
+      const content=checkbox?header+'q 9 w 5 -8 195 195 re S '+('☑✓'.includes(char)?'25 90 m 82 37 l 181 160 l S ':'')+'Q':header+'q '+[g.w,0,0,g.h,g.left,g.bottom].join(' ')+' cm\nBI /W '+g.w+' /H '+g.h+' /IM true /BPC 1 /D [1 0] /F /AHx ID\n'+maskHex+'>\nEI\nQ';
+      bank.entries.push({char,code,advance:num(g.advance),stream:reg(ctx.flateStream(content))});
+      const result={ref:bank.ref,code,advance:g.advance/EM};
+      cache.set(key,result);return result;
+    }
+    function finish(){
+      for(const banks of groups.values())for(const bank of banks){
+        const procs={},differences=[1],widths=[],maps=[];
+        for(const e of bank.entries){
+          const key='g'+e.code;procs[key]=e.stream;differences.push(key);widths.push(e.advance);
+          const utf16=e.char.split('').map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('');
+          maps.push('<'+hex(e.code)+'> <'+utf16+'>');
+        }
+        const cmap=['/CIDInit /ProcSet findresource begin','12 dict begin begincmap','/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def','/CMapName /MeetingUnicode def /CMapType 2 def','1 begincodespacerange <00> <FF> endcodespacerange'];
+        for(let i=0;i<maps.length;i+=100){const block=maps.slice(i,i+100);cmap.push(block.length+' beginbfchar',...block,'endbfchar');}
+        cmap.push('endcmap CMapName currentdict /CMap defineresource pop end end');
+        ctx.assign(bank.ref,ctx.obj({Type:'Font',Subtype:'Type3',Name:bank.name,BaseFont:bank.name,FontBBox:bank.box,FontMatrix:[1/EM,0,0,1/EM,0,0],Resources:{},CharProcs:procs,Encoding:{Type:'Encoding',Differences:differences},FirstChar:1,LastChar:widths.length,Widths:widths,ToUnicode:reg(ctx.flateStream(cmap.join('\n')))}));
+      }
+    }
+    return {glyph,finish};
+  }
+
+
   function createService(deps={}){
-    const lib=()=>deps.PDFLib||root.PDFLib, kit=()=>deps.fontkit||root.fontkit;
+    const lib=()=>deps.PDFLib||root.PDFLib;
     let pdfjsPromise;
-    async function pdfjs(){if(deps.getPdfjs)return deps.getPdfjs();if(!pdfjsPromise)pdfjsPromise=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.mjs').then(module=>{module.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.mjs';return module;});return pdfjsPromise;}
+    async function pdfjs(){if(deps.getPdfjs)return deps.getPdfjs();const url='/vendor/pdf.min.mjs';if(!pdfjsPromise)pdfjsPromise=import(/* @vite-ignore */ url).then(module=>{module.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.mjs';return module;});return pdfjsPromise;}
     function strokeRuns(operators,ops){
       if(!operators?.fnArray||!ops)return [];
       const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
@@ -46,27 +118,24 @@
         else if(op===ops.showText&&[1,2].includes(state.mode&3)){const pos=mul(state.ctm,mul(matrix,[1,0,0,1,0,state.rise]));runs.push({font:state.font,x:pos[4],y:pos[5],width:state.width*Math.hypot(state.ctm[0],state.ctm[1])});}
       }return runs;
     }
-    function inspectFont(value){if(!kit())fail('PDF 字型工具尚未載入，請重新整理。');const data=bytes(value),font=kit().create(data),key=fontKey(font);if(!key)fail('請選取標楷體（kaiu.ttf）或 Times New Roman（times.ttf）字型。');return {key,data,family:font.familyName,postscript:font.postscriptName,font};}
     function embeddedPolicy(doc,P){
       let kai=false,times=false;const seen=new Set();
       function visit(resources){if(!(resources instanceof P.PDFDict)||seen.has(resources))return;seen.add(resources);const fonts=doc.context.lookup(resources.get(P.PDFName.of('Font')));
-        if(fonts instanceof P.PDFDict)for(const [,ref]of fonts.entries()){const font=doc.context.lookup(ref);if(!(font instanceof P.PDFDict))throw Error();const name=String(font.get(P.PDFName.of('BaseFont'))||'').slice(1).replace(/^[A-Z]{6}\+/,'');const k=/^(?:DFKaiShu-SB-Estd-BF|DFKai-SB)$/.test(name),t=/^TimesNewRomanPS(?:MT|-BoldMT|-ItalicMT|-BoldItalicMT)$/.test(name);if(!k&&!t)throw Error();const descendants=doc.context.lookup(font.get(P.PDFName.of('DescendantFonts'))),leaf=descendants instanceof P.PDFArray?doc.context.lookup(descendants.get(0)):font,descriptor=leaf instanceof P.PDFDict?doc.context.lookup(leaf.get(P.PDFName.of('FontDescriptor'))):null;if(!(descriptor instanceof P.PDFDict)||!['FontFile2','FontFile3'].some(key=>descriptor.has(P.PDFName.of(key))))throw Error();kai||=k;times||=t;}
+        if(fonts instanceof P.PDFDict)for(const [,ref]of fonts.entries()){const font=doc.context.lookup(ref);if(!(font instanceof P.PDFDict))throw Error();const name=String(font.get(P.PDFName.of('BaseFont'))||'').slice(1).replace(/^[A-Z]{6}\+/,'');const k=/^(?:DFKaiShu-SB-Estd-BF|DFKai-SB)$/.test(name),t=/^TimesNewRomanPS(?:MT|-BoldMT|-ItalicMT|-BoldItalicMT)$/.test(name);if(!k&&!t)throw Error();if(font.get(P.PDFName.of('Subtype'))?.toString()==='/Type3' && font.lookupMaybe(P.PDFName.of('CharProcs'),P.PDFDict)?.keys().length>0 && font.has(P.PDFName.of('ToUnicode'))){kai||=k;times||=t;continue;}const descendants=doc.context.lookup(font.get(P.PDFName.of('DescendantFonts'))),leaf=descendants instanceof P.PDFArray?doc.context.lookup(descendants.get(0)):font,descriptor=leaf instanceof P.PDFDict?doc.context.lookup(leaf.get(P.PDFName.of('FontDescriptor'))):null;if(!(descriptor instanceof P.PDFDict)||!['FontFile2','FontFile3'].some(key=>descriptor.has(P.PDFName.of(key))))throw Error();kai||=k;times||=t;}
         const objects=doc.context.lookup(resources.get(P.PDFName.of('XObject')));if(objects instanceof P.PDFDict)for(const [,ref]of objects.entries()){const stream=doc.context.lookup(ref);if(stream instanceof P.PDFRawStream&&stream.dict.get(P.PDFName.of('Subtype'))?.toString()==='/Form')visit(doc.context.lookup(stream.dict.get(P.PDFName.of('Resources'))));}
       }
-      try{for(const page of doc.getPages())visit(page.node.Resources());return kai&&times;}catch{return false;}
+      try{for(const page of doc.getPages())visit(page.node.Resources());return kai||times;}catch{return false;}
     }
-    async function rewrite(source,fontData,onProgress){
-      const P=lib();if(!P||!kit())fail('PDF 工具尚未載入，請重新整理。');
-      const inspected={};for(const [key,value]of Object.entries(fontData||{})){const font=inspectFont(value);if(font.key!==key)fail('PDF 字型設定不符，請重新選取正確字型。');inspected[key]=font;}
-      if(!inspected.kai||!inspected.times)fail('請先在「PDF 指定字型」讀取或上傳標楷體與 Times New Roman。');
+    async function rewrite(source,onProgress){
+      const P=lib();if(!P)fail('PDF 工具尚未載入，請重新整理。');
       const sourceBytes=bytes(source),doc=await P.PDFDocument.load(sourceBytes,{updateMetadata:false});
       // A compliant PDF already has its original glyph positions and text weight.
       // Returning its exact bytes avoids an unnecessary second typesetting pass.
       if(embeddedPolicy(doc,P))return new Blob([sourceBytes],{type:'application/pdf'});
-      const renderer=await pdfjs(),task=renderer.getDocument({data:sourceBytes.slice(),useSystemFonts:false,isEvalSupported:false,stopAtErrors:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/'}),reading=await task.promise;
+      const renderer=await pdfjs(),task=renderer.getDocument({data:sourceBytes.slice(),useSystemFonts:false,isEvalSupported:false,stopAtErrors:true}),reading=await task.promise;
       let sourcePages=[];
       try{for(let n=1;n<=reading.numPages;n++){const page=await reading.getPage(n),strokes=strokeRuns(await page.getOperatorList(),renderer.OPS),content=await page.getTextContent({disableNormalization:false});sourcePages.push(content.items.filter(item=>typeof item.str==='string').map(item=>{let name='';try{if(page.commonObjs?.has(item.fontName))name=page.commonObjs.get(item.fontName).name||'';}catch{}const stroke=strokes.find(s=>s.font===item.fontName&&Math.abs(s.x-item.transform[4])<.5&&Math.abs(s.y-item.transform[5])<.5);return {...item,sourceFont:name,sourceStroke:stroke?.width||0};}));}}finally{await reading.destroy();}
-      if(doc.getPageCount()!==sourcePages.length)fail('PDF 頁數不一致，已停止轉檔。');doc.registerFontkit(kit());
+      if(doc.getPageCount()!==sourcePages.length)fail('PDF 頁數不一致，已停止轉檔。');
       const fontName=P.PDFName.of('Font'),resourcesName=P.PDFName.of('Resources');
       function clearFonts(dict){const resources=typeof dict.Resources==='function'?dict.Resources():doc.context.lookup(dict.get(resourcesName));if(resources instanceof P.PDFDict)resources.set(fontName,doc.context.obj({}));}
       // Page content arrays form one logical stream; BT/ET can cross a boundary.
@@ -80,50 +149,43 @@
         const decoded=P.decodePDFRawStream(object).decode(),cleaned=stripTextObjects(decoded),dict={};for(const [key,value]of object.dict.entries())if(!['/Length','/Filter','/DecodeParms'].includes(key.toString()))dict[key.decodeText()]=value;
         const replacement=doc.context.flateStream(cleaned,dict);clearFonts(replacement.dict);doc.context.assign(ref,replacement);
       }
-      const embedded={};for(const [key,value]of Object.entries(inspected))embedded[key]=await doc.embedFont(value.data,{subset:true,customName:value.postscript});
+      const shapes=documentGlyphs(doc,P,deps.paintGlyph||createGlyphPainter());
       for(let index=0;index<sourcePages.length;index++){
-        const page=doc.getPage(index);onProgress?.({message:'正在嵌入指定字型：第 '+(index+1)+'／'+sourcePages.length+' 頁'});
+        const page=doc.getPage(index),pageFonts=new Map();onProgress?.({message:'正在嵌入指定字型：第 '+(index+1)+'／'+sourcePages.length+' 頁'});
         for(const item of sourcePages[index]){
           if(!item.str.trim())continue;const size=Math.hypot(item.transform[0],item.transform[1]);if(!Number.isFinite(size)||size<=0)fail('PDF 字級資料不完整。');
           const angle=Math.atan2(item.transform[1],item.transform[0]),cos=Math.cos(angle),sin=Math.sin(angle),glyphs=[];
           for(const char of item.str){
             if(/[\r\n]/.test(char))continue;
-            if(/[☐☑□✓]/u.test(char)){glyphs.push({char,width:size,box:true});continue;}
-            let key=isCJK(char)?'kai':/Bold.*Italic|Italic.*Bold/i.test(item.sourceFont)&&embedded.timesBoldItalic?'timesBoldItalic':/Bold/i.test(item.sourceFont)&&embedded.timesBold?'timesBold':/Italic|Oblique/i.test(item.sourceFont)&&embedded.timesItalic?'timesItalic':'times';
-            if(!inspected[key].font.hasGlyphForCodePoint(char.codePointAt(0))){if(!isCJK(char)&&inspected.kai.font.hasGlyphForCodePoint(char.codePointAt(0)))key='kai';else fail('指定字型不包含字元 U+'+char.codePointAt(0).toString(16).toUpperCase()+'，已停止輸出，未替換字型。');}
-            const font=embedded[key];glyphs.push({char,font,width:font.widthOfTextAtSize(char,size)});
+            const shape=shapes.glyph(char,isCJK(char)?'kai':'times',!!item.sourceStroke||/Bold/i.test(item.sourceFont),/Italic|Oblique/i.test(item.sourceFont));
+            if(!pageFonts.has(shape.ref))pageFonts.set(shape.ref,page.node.newFontDictionary('Meeting',shape.ref));
+            glyphs.push({char,shape,font:pageFonts.get(shape.ref),width:shape.advance*size});
           }
           const natural=glyphs.reduce((sum,g)=>sum+g.width,0),scale=Number.isFinite(item.width)&&item.width>0&&natural>0?item.width/natural:1;
           // Fit the replacement into the original run, including spaces, rather
           // than letting new font metrics spill into the next table column.
           page.pushOperators(P.pushGraphicsState(),P.concatTransformationMatrix(cos*scale,sin*scale,-sin,cos,item.transform[4],item.transform[5]));let x=0;
-          if(item.sourceStroke)page.pushOperators(P.setTextRenderingMode(P.TextRenderingMode.FillAndOutline),P.setLineWidth(item.sourceStroke),P.setStrokingColor(P.rgb(0,0,0)));
-          for(const glyph of glyphs){if(glyph.box){const w=size*.8;page.drawRectangle({x,y:-size*.05,width:w,height:w,borderWidth:.5,borderColor:P.rgb(0,0,0)});if(glyph.char==='☑'||glyph.char==='✓'){page.drawLine({start:{x:x+w*.15,y:w*.45},end:{x:x+w*.4,y:w*.15},thickness:.8});page.drawLine({start:{x:x+w*.4,y:w*.15},end:{x:x+w*.9,y:w*.85},thickness:.8});}}else page.drawText(glyph.char,{x,y:0,size,font:glyph.font,color:P.rgb(0,0,0)});x+=glyph.width;}page.pushOperators(P.popGraphicsState());
+          page.pushOperators(P.setFillingColor(P.rgb(0,0,0)));
+          // Emit each consecutive stretch as one text string so selection and
+          // search preserve words, document numbers and Chinese phrases.
+          for(let at=0;at<glyphs.length;){
+            const font=glyphs[at].font, start=x, codes=[];
+            while(at<glyphs.length&&glyphs[at].font===font){
+              const g=glyphs[at++];codes.push(g.shape.code.toString(16).padStart(2,'0'));x+=g.width;
+            }
+            page.pushOperators(P.beginText(),P.setFontAndSize(font,size),P.setTextMatrix(1,0,0,1,start,0),P.showText(P.PDFHexString.of(codes.join(''))),P.endText());
+          }
+          page.pushOperators(P.popGraphicsState());
         }
       }
+      shapes.finish();
       doc.setProducer('Meeting Studio / embedded DFKai-SB + Times New Roman');doc.setCreator('Meeting Studio');doc.setCreationDate(FIXED);doc.setModificationDate(FIXED);doc.setSubject(POLICY);
       return new Blob([await doc.save({useObjectStreams:false})],{type:'application/pdf'});
     }
-    return {inspectFont,rewrite};
+    return {rewrite};
   }
-  const service=createService();let fonts={},mounted=null,loaded=null;
-  function store(mode,action){return new Promise((resolve,reject)=>{if(!root.indexedDB){reject(Error('此瀏覽器無法保存 PDF 字型。'));return;}const open=root.indexedDB.open('meeting-pdf-fonts-v1',1);open.onupgradeneeded=()=>open.result.createObjectStore('fonts');open.onerror=()=>reject(Error('無法開啟 PDF 字型儲存區。'));open.onsuccess=()=>{const db=open.result,tx=db.transaction('fonts',mode),request=action(tx.objectStore('fonts'));tx.oncomplete=()=>{db.close();resolve(request?.result);};tx.onerror=()=>{db.close();reject(Error('PDF 字型保存失敗。'));};};});}
-  async function load(){if(!loaded)loaded=store('readonly',s=>s.get('selected')).then(value=>{fonts=value||{};}).catch(()=>{});await loaded;return fonts;}
-  async function save(){await store('readwrite',s=>s.put(fonts,'selected'));status();}
-  function status(message){if(!mounted)return;mounted.querySelector('[data-pdf-font-status]').textContent=message||(fonts.kai&&fonts.times?'已設定：中文標楷體；英文及數字 Times New Roman。PDF 會嵌入這些字型。':'尚未設定 PDF 字型。第一次請讀取本機字型，或上傳 kaiu.ttf 與 times.ttf。');}
-  async function ready(){await load();if(!fonts.kai||!fonts.times)fail('請先在「PDF 指定字型」讀取或上傳標楷體與 Times New Roman，再下載或寄送 PDF。');return fonts;}
-  let printFaces=[];
-  async function preparePrint(){const selected=await ready();if(!root.FontFace||!root.document?.fonts)fail('此瀏覽器無法載入列印字型，請使用「PDF 六寶」下載。');
-    const faces=await Promise.all(Object.entries(selected).map(async([key,data])=>{const face=new root.FontFace(key==='kai'?'DFKai-SB':'Times New Roman',bytes(data),{weight:/Bold/.test(key)?'700':'400',style:/Italic/.test(key)?'italic':'normal'});await face.load();return face;}));
-    for(const face of printFaces)root.document.fonts.delete(face);for(const face of faces)root.document.fonts.add(face);printFaces=faces;
-  }
-  function mount(bridge){if(mounted)return;const card=document.createElement('section');card.className='card';card.id='pdfFontSettings';card.innerHTML='<div class="card-heading"><span class="section-icon">Aa</span><div><h2>PDF 指定字型</h2><p>中文標楷體，英文與數字 Times New Roman；字型嵌入最終 PDF。</p></div></div><div class="inline-actions"><button class="button outline small" data-pdf-read-fonts>讀取本機指定字型</button><label class="button outline small">上傳指定字型檔<input type="file" accept=".ttf,.otf" multiple hidden data-pdf-font-files></label><button class="text-button" data-pdf-clear-fonts>清除字型設定</button></div><p data-pdf-font-status role="status"></p><p class="field-hint">首次設定後只保存在此瀏覽器，不會加入專案備份或公開到網站。Windows 可選取 C:\\Windows\\Fonts 中的 kaiu.ttf、times.ttf，另可加入 timesbd.ttf、timesi.ttf、timesbi.ttf 保留粗體與斜體。未設定指定字型時，不會用其他字型寄出 PDF。原始會議附件保留原名與內容。</p>';
-    document.getElementById('deliveryCard').before(card);mounted=card;load().then(()=>status());
-    card.querySelector('[data-pdf-read-fonts]').addEventListener('click',async()=>{try{if(!root.queryLocalFonts)fail('此瀏覽器不支援直接讀取字型，請使用旁邊的「上傳指定字型檔」。');const available=await root.queryLocalFonts(),selected={};for(const font of available){if(!/DFKai|標楷體|TimesNewRoman|Times New Roman/i.test([font.family,font.postscriptName,font.fullName].join(' ')))continue;const inspected=service.inspectFont(await (await font.blob()).arrayBuffer());selected[inspected.key]=inspected.data;}if(!selected.kai||!selected.times)fail('電腦未提供完整的指定字型，請上傳 kaiu.ttf 與 times.ttf。');fonts=selected;await save();}catch(error){status(error.message||'字型讀取未完成，請改用上傳。');}});
-    card.querySelector('[data-pdf-font-files]').addEventListener('change',async event=>{try{const selected={...fonts};for(const file of event.target.files){const inspected=service.inspectFont(await file.arrayBuffer());selected[inspected.key]=inspected.data;}fonts=selected;await save();}catch(error){status(error.message);}finally{event.target.value='';}});
-    card.querySelector('[data-pdf-clear-fonts]').addEventListener('click',async()=>{fonts={};try{await save();}catch(error){status(error.message);}});
-  }
-  async function convert(blob,name,options={}){const selected=await ready(),form=new FormData();form.append('file',blob,name);form.append('name',name);const response=await root.fetch('/api/google/pdf',{method:'POST',credentials:'same-origin',headers:{Accept:'application/pdf'},body:form});if(!response.ok){let value={};try{value=await response.json();}catch{}fail(value.message||'PDF 版面轉換未完成，請稍後再試。');}return service.rewrite(await response.arrayBuffer(),selected,options.onProgress);}
-  async function prepareDispatch(packaged,options={}){await ready();const pdfFiles=[],descriptors=[];for(let index=0;index<6;index++){const source=packaged.files[index];options.onProgress?.({message:'正在生成指定字型 PDF：'+source.name});const blob=await convert(source.blob,source.name,options),name=source.name.replace(/\.docx$/i,'.pdf'),sha256=await root.MeetingDelivery.fingerprint(blob);pdfFiles.push({name,blob});descriptors.push({name,type:'application/pdf',size:blob.size,sha256,sourceSha256:packaged.dispatchPayload.documents[index].sha256});}return {...packaged,pdfFiles,dispatchPayload:{...packaged.dispatchPayload,pdfFontPolicy:POLICY,preparedPdfs:descriptors}};}
-  return {POLICY,isCJK,fontKey,stripTextObjects,createService,mount,ready,preparePrint,convert,prepareDispatch};
+  const service=createService();
+  async function convert(blob,name,options={}){const form=new FormData();form.append('file',blob,name);form.append('name',name);const response=await root.fetch('/api/google/pdf',{method:'POST',credentials:'same-origin',headers:{Accept:'application/pdf'},body:form});if(!response.ok){let value={};try{value=await response.json();}catch{}fail(value.message||'PDF 版面轉換未完成，請稍後再試。');}return service.rewrite(await response.arrayBuffer(),options.onProgress);}
+  async function prepareDispatch(packaged,options={}){const pdfFiles=[],descriptors=[];for(let index=0;index<6;index++){const source=packaged.files[index];options.onProgress?.({message:'正在生成指定字型 PDF：'+source.name});const blob=await convert(source.blob,source.name,options),name=source.name.replace(/\.docx$/i,'.pdf'),sha256=await root.MeetingDelivery.fingerprint(blob);pdfFiles.push({name,blob});descriptors.push({name,type:'application/pdf',size:blob.size,sha256,sourceSha256:packaged.dispatchPayload.documents[index].sha256});}return {...packaged,pdfFiles,dispatchPayload:{...packaged.dispatchPayload,pdfFontPolicy:POLICY,preparedPdfs:descriptors}};}
+  return {POLICY,isCJK,stripTextObjects,createService,convert,prepareDispatch};
 });

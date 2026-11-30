@@ -16,6 +16,8 @@
 
 `build-online.mjs --public` 產生 meeting 資產；`build-cloud.mjs` 再建置 Worker／SSR，補齊部署入口與資產綁定。請使用 `npm run build`，不要只跑框架 build。
 
+同場填報由 `0007_report_sessions.sql` 新增共享場次表，部署時與既有 SQL 一起套用。資料還原時一併還原 `report_sessions` 及 `reports`，保留場次與個人回報的識別碼。
+
 正式部署內容包含 `dist/.openai/drizzle` 的 SQL。0003 新增回報、附件索引、代表權限資料表，使用新增式遷移，不刪除既有簽核或 Google 資料。
 
 ### GitHub 與 Sites 的來源資料夾

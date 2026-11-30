@@ -29,7 +29,7 @@ if(!process.env.COUNCIL_TEST_URL){
  dispatch=async(url,options)=>{const req=new Request(url,options);return runtime.dispatchFetch(url,{method:req.method,headers:Object.fromEntries(req.headers),body:['GET','HEAD'].includes(req.method)?undefined:await req.arrayBuffer(),redirect:'manual'});};
 }
 try {
-const users={owner:['qa-owner','author@example.invalid'],rep:['qa-rep','rep@example.invalid'],stranger:['qa-stranger','stranger@example.invalid'],member:['qa-member','member@example.invalid']};
+const users={rep2:['qa-rep-two','rep2@example.invalid'],owner:['qa-owner','author@example.invalid'],rep:['qa-rep','rep@example.invalid'],stranger:['qa-stranger','stranger@example.invalid'],member:['qa-member','member@example.invalid']};
 const headers=u=>u?{'oai-authenticated-user-id':users[u][0],'oai-authenticated-user-email':users[u][1]}:{};
 async function buffered(path,options){const r=await dispatch(base+path,{...options,signal:AbortSignal.timeout(15000)});return new Response(await r.arrayBuffer(),{status:r.status,headers:r.headers});}
 async function get(path,user){return buffered(path,{headers:headers(user),redirect:'manual'});}
@@ -130,6 +130,49 @@ assert.equal((await post('/api/reports',publication.reportForSave({...published,
 assert.ok(!(await (await get('/api/reports?public=1')).json()).some(x=>x.id===id),'Returning to pending withdraws the summary');
 assert.equal((await post('/api/reports',publication.reportForSave({...published,publish:false,publishState:'待發布'},true,true),'rep')).status,200);
 assert.ok((await (await get('/api/reports?public=1')).json()).some(x=>x.id===id),'The explicit publish action restores the summary');
+// A shared session is discoverable without exposing another person's draft.
+if(runtime){
+ const endpoint='/api/reports',sessions=endpoint+'?view=sessions',publicGroups=endpoint+'?public=1&grouped=1';
+ assert.equal((await get(sessions)).status,401);
+ assert.equal((await get(sessions,'stranger')).status,403);
+ assert.equal((await post('/api/access',{email:users.rep2[1],name:'第二代表',active:true},'owner')).status,200);
+ const before=await (await get(sessions,'rep2')).json();
+ assert.ok(!before.some(s=>s.title===report.title),'Legacy private titles stay private');
+ const input={...report,title:'同場測試',individualReport:true,name:'冒用姓名',status:'草稿',cases:[],start:'13:00',rightsSummary:'DRAFT_ONLY',meetingType:'委員會',session:'第一次'};
+ const simultaneous=await Promise.all([post(endpoint,input,'rep'),post(endpoint,input,'rep')]);
+ assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409]);
+ const own=await simultaneous.find(r=>r.status===200).json();
+ const grouped=async user=>(await (await get(sessions,user)).json()).find(g=>g.id===own.sharedSessionId);
+ const discover=await grouped('rep2');
+ assert.equal(discover.mineId,'');assert.equal(discover.submitted,0);assert.equal(discover.entries.length,0);
+ assert.doesNotMatch(JSON.stringify(discover),/DRAFT_ONLY|PRIVATE_CONTACT/);
+ assert.equal((await grouped('owner')).entries.length,0);
+ const first=await post(endpoint,{...input,...own,...{status:'已提交',submitterConfirm:'測試代表',submitterDate:input.date,coConfirm:'本人獨立填報',rightsSummary:'INTERNAL_FIRST',cases:[{title:'測試議案',decision:'測試決議'}]}},'rep');
+ assert.equal(first.status,200,await first.clone().text());
+ const latest=await first.json();
+ assert.equal((await post(endpoint,{...input,...own},'rep')).status,409,'Old draft cannot overwrite submitted data');
+ assert.equal((await post(endpoint,{...input,...latest},'rep2')).status,403);
+ const two={...input,sharedSessionId:own.sharedSessionId,name:'第二代表',status:'已提交',submitterConfirm:'第二代表',submitterDate:input.date,coConfirm:'本人獨立填報',rightsSummary:'INTERNAL_SECOND'};
+ const joined=await post(endpoint,two,'rep2');
+ assert.equal(joined.status,200,await joined.clone().text());
+ const second=await joined.json();assert.notEqual(own.id,second.id);
+ const managed=await grouped('owner');assert.equal(managed.submitted,2);
+ assert.deepEqual(managed.entries.map(e=>e.name).sort(),['測試代表','第二代表'].sort());
+ assert.equal(managed.entries.find(e=>e.name==='測試代表').cases[0].decision,'測試決議');
+ assert.equal((await grouped('rep2')).entries.length,0);
+ const publish=async(body,owner,receipt,summary)=>post(endpoint,{...body,...receipt,status:'已提交',publish:true,summary,visibility:'可公開',visibilityConfirmed:true,publishState:'已公開',visibilityConfirmer:'測試代表',publisher:'測試代表',submitterConfirm:'測試代表',submitterDate:input.date},owner);
+ const p1=await publish(input,'rep',latest,'PUBLIC_FIRST');assert.equal(p1.status,200,await p1.clone().text());
+ const afterFirst=await (await get(publicGroups)).json(),groupId='session-'+own.sharedSessionId;
+ assert.deepEqual(afterFirst.find(g=>g.id===groupId).summaries,['PUBLIC_FIRST']);
+ assert.doesNotMatch(JSON.stringify(afterFirst),/INTERNAL_FIRST|INTERNAL_SECOND|PRIVATE_CONTACT/);
+ const p2=await publish(two,'rep2',second,'PUBLIC_SECOND');assert.equal(p2.status,200,await p2.clone().text());
+ const g=(await (await get(publicGroups)).json()).find(g=>g.id===groupId);
+ assert.deepEqual(g.summaries.sort(),['PUBLIC_FIRST','PUBLIC_SECOND']);
+ assert.equal((await post(endpoint,{...two,...await p2.json(),publish:false,publishState:'待發布'},'rep2')).status,200);
+ assert.deepEqual((await (await get(publicGroups)).json()).find(g=>g.id===groupId).summaries,['PUBLIC_FIRST']);
+ const other=await post(endpoint,{...input,start:'15:00'},'rep');
+ assert.equal(other.status,200,await other.clone().text());assert.notEqual((await other.json()).sharedSessionId,own.sharedSessionId);
+}
 const form=new FormData();form.append('file',new File(['LOCAL_PRIVATE_ATTACHMENT'],'測試資料.txt',{type:'text/plain'}));
 const upload=await dispatch(base+'/api/files',{method:'POST',headers:{...headers('rep'),Origin:base},body:form});assert.equal(upload.status,200);const file=await upload.json();
 assert.equal((await get('/api/files?id='+file.id,'rep')).status,200);assert.equal((await get('/api/files?id='+file.id,'owner')).status,404);

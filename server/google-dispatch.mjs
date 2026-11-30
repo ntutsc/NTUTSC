@@ -182,7 +182,7 @@ export async function validatePreparedPdfs(manifest,preparedFiles,plan,check=che
    if(!descriptor||descriptor.name!==name||descriptor.type!==PDF||descriptor.sourceSha256!==source.sha256||!(blob instanceof Blob)||blob.size!==descriptor.size||blob.size>FILE_LIMIT||descriptor.sha256!==await sha256(await blob.arrayBuffer()))fail('INVALID_PREPARED_PDF','指定字型 PDF 與本次 Word 不符，尚未寄出。');
    await check(blob);plan.preparedPdfs.push({blob,name});
   }
- }else if(!allowLegacy)fail('PDF_FONT_POLICY','請更新網站並設定「PDF 指定字型」，完成標楷體與 Times New Roman 的 PDF 後再寄送。');
+ }else if(!allowLegacy)fail('PDF_FONT_POLICY','請重新產生六寶 PDF 後再寄送。');
 }
 
 /** Test dependencies are explicit; production uses only the server-side Google session. */

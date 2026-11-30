@@ -4,7 +4,6 @@ import {LayoutDashboard,Files,Layers,Archive,Scale,Users,Search,Plus,ArrowUpRigh
 import {TYPES,ROLES,STATUS,createDocument,transition,verifyDocument} from '../../lib/council/workflow.mjs';
 import {makeDemo,demoMembers} from '../../lib/council/demo';
 import MeetingBridge from '../../council-bridge.js';
-import PDFFonts from '../../pdf-fonts.js';
 import {importMeetingPacket} from '../../lib/council/import-client.mjs';
 const types:any=TYPES,roles:any=ROLES,statuses:any=STATUS;
 const date=(v:string)=>v?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v)):'—';
@@ -27,7 +26,7 @@ export default function CouncilApp(){
   catch(e:any){setModal(null);setImportMessage(e.message+' 若草稿或部分附件已保存，按「繼續核對草稿與附件」會比對既有資料，不會重複建立或送審。');await load();}finally{setBusy(false);}
  }
  function reviewIncoming(){if(!incoming||demo)return;if(incoming.docId){receiveMeeting(incoming.draft,incoming);return;}const form={...incoming.draft,route:types[incoming.draft.type].steps.map((role:string)=>({id:w.members.find((m:any)=>m.active&&m.roles.includes(role))?.id||''}))};setModal({kind:'edit',doc:null,form,transfer:incoming});}
- async function printSelected(){try{await PDFFonts.preparePrint();setDetailTab('document');setTimeout(()=>window.print(),60);}catch(e:any){note(e.message+' 可回「會議六寶 → 六寶預覽 → PDF 指定字型」設定。');}}
+ function printSelected(){setDetailTab('document');setTimeout(()=>window.print(),60);}
 
  async function run(action:string,payload:any={},doc=selected){
   if(busy)return;setBusy(true);try{

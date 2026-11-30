@@ -6,7 +6,7 @@ const tables = [
   'workspace','documents','document_numbers','report_access','reports','report_files',
   'representative_contacts','council_meetings','council_meeting_files','meeting_dispatch_jobs',
   'meeting_dispatch_schedules','meeting_registry_sources','meeting_number_reservations',
-  'meeting_archive_folders','google_dispatch_roots'
+  'meeting_archive_folders','google_dispatch_roots','report_sessions'
 ];
 const journal = '__council_internal__/drive-archive.json';
 const api = 'https://www.googleapis.com/drive/v3/files';

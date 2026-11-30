@@ -938,8 +938,6 @@
   }
   async function printDocuments(all) {
     try {
-      if(!window.MeetingPDFFonts)throw Error('PDF 字型工具尚未載入，請重新整理。');
-      await MeetingPDFFonts.preparePrint();
       flushResolutionSync(); $('printRoot').innerHTML = (all ? MeetingDocuments.types : MeetingDocuments.types.filter(type => type.id === documentType)).map(type => MeetingDocuments.render(type.id, documentData())).join('');
       const oldTitle = document.title;try{document.title = filename(all ? '會議六寶' : MeetingDocuments.types.find(type => type.id === documentType).label); window.print();}finally{document.title = oldTitle;}
     }catch(error){toast(error.message,true);}
@@ -948,7 +946,7 @@
     const message = $('nativeExportStatus');
     if (location.protocol === 'file:') { message.textContent = '請使用線上網站網址開啟，才能讀取原公版並匯出 Word。'; return false; }
     const available = !!(window.MeetingNativeDocx && MeetingNativeDocx.available());
-    message.textContent = available ? 'Word 使用中文標楷體、英數 Times New Roman；PDF 完成雲端版面轉換後，在此瀏覽器嵌入指定字型。歸檔保留兩種格式，郵件預設附 PDF 六寶與原名附件。' : 'Word 匯出工具未載入，請重新整理網頁後重試；也可先備份專案。';
+    message.textContent = available ? 'Word 使用中文標楷體、英數 Times New Roman；PDF 完成雲端版面轉換後，直接寫入文件所用字形。歸檔保留兩種格式，郵件預設附 PDF 六寶與原名附件。' : 'Word 匯出工具未載入，請重新整理網頁後重試；也可先備份專案。';
     return available;
   }
   async function downloadNative(type) {
@@ -1239,7 +1237,7 @@
         try{
           await refreshDeliveryConnection({force:true,lookup:false});if(!deliveryConnection.canSend)throw Error('請先由承辦人連接指定 Google 帳號，再建立排程。');
           let packaged=await MeetingDelivery.buildPackage(data,options);
-          if(!window.MeetingPDFFonts)throw Error('請先設定 PDF 指定字型。');
+          if(!window.MeetingPDFFonts)throw Error('PDF 工具尚未載入，請重新整理。');
           packaged=await MeetingPDFFonts.prepareDispatch(packaged,{onProgress:progress=>{job.stage=progress.message;renderDeliveryPreview();}});
           job.stage='正在保存待寄資料；目前不會寄出。';renderDeliveryPreview();
           return await MeetingScheduledDelivery.enqueue(packaged,scheduledAt,requestId);
@@ -1264,7 +1262,6 @@
     if(window.MeetingScheduledDelivery)MeetingScheduledDelivery.mount(workspaceBridge());
     if(window.MeetingCouncilRecords)MeetingCouncilRecords.mount(workspaceBridge());
     if(window.MeetingCouncilBridge)MeetingCouncilBridge.mount(workspaceBridge());
-    if(window.MeetingPDFFonts)MeetingPDFFonts.mount(workspaceBridge());
     if(window.MeetingAIServices)MeetingAIServices.mount(workspaceBridge());
     autoRefreshCloudSources(true);
     const authMessage=googleReturnMessage(); if(authMessage)toast(authMessage,/[?&]google=error(?:&|$)/.test(String(window.location.search||'')));
