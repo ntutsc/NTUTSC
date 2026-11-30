@@ -21,7 +21,7 @@ if(!process.env.COUNCIL_TEST_URL){
  outbound=createFetchMock();outbound.disableNetConnect();
  outbound.get('https://oauth2.googleapis.com').intercept({path:'/token',method:'POST'}).reply(200,JSON.stringify({access_token:'synthetic-access',refresh_token:'synthetic-refresh',token_type:'Bearer',expires_in:3600,scope:'openid email https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.metadata'}),{headers:{'content-type':'application/json'}});
  outbound.get('https://openidconnect.googleapis.com').intercept({path:'/v1/userinfo',method:'GET'}).reply(200,JSON.stringify({email:'ntut_sc@mail.ntut.edu.tw',email_verified:true}),{headers:{'content-type':'application/json'}});
- runtime=new Miniflare({modules:all,modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],fetchMock:outbound,d1Databases:{DB:'council-integration'},r2Buckets:{BUCKET:'council-integration'},bindings:{WORKSPACE_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_REPRESENTATIVES:'[{"email":"rep@example.invalid","name":"測試代表"}]',GOOGLE_CLIENT_ID:'synthetic.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'synthetic-secret',GOOGLE_REDIRECT_URI:oauthOrigin+'/',GOOGLE_TOKEN_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')},serviceBindings:{ASSETS:{disk:{path:path.join(root,'dist/client'),writable:false}}}});
+ runtime=new Miniflare({modules:all,modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],fetchMock:outbound,d1Databases:{DB:'council-integration'},r2Buckets:{BUCKET:'council-integration'},bindings:{PUBLIC_MEETING_REPRESENTATIVES:JSON.stringify({year:'115',meetings:[{title:'名冊同步測試會議',members:[['測試代表',''],['已停用測試姓名','']]}]}),WORKSPACE_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_ADMIN_EMAILS:'["author@example.invalid"]',REPORT_REPRESENTATIVES:'[{"email":"rep@example.invalid","name":"測試代表"}]',GOOGLE_CLIENT_ID:'synthetic.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'synthetic-secret',GOOGLE_REDIRECT_URI:oauthOrigin+'/',GOOGLE_TOKEN_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')},serviceBindings:{ASSETS:{disk:{path:path.join(root,'dist/client'),writable:false}}}});
  const database=await runtime.getD1Database('DB');
  for(const file of (await readdir(path.join(root,'drizzle'))).filter(f=>f.endsWith('.sql')).sort())for(const sql of (await readFile(path.join(root,'drizzle',file),'utf8')).split(';').filter(s=>s.trim()))await database.prepare(sql).run();
  // Serialize with the host's Request first so multipart boundaries are carried
@@ -37,6 +37,11 @@ async function post(path,data,user,origin=base){return buffered(path,{method:'PO
 async function mcp(name,user){const response=await post('/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{}}},user);assert.equal(response.status,200);return response.json();}
 assert.equal((await get('/api/google/workspace-archive')).status,401);
 assert.equal((await get('/api/google/workspace-archive','stranger')).status,403);
+const reportForm=await get('/report','rep');
+assert.equal(reportForm.status,200);
+const reportMarkup=await reportForm.text();
+assert.match(reportMarkup,/<option[^>]*>名冊同步測試會議<\/option>/);
+assert.doesNotMatch(reportMarkup,/已停用測試姓名/);
 const initialArchive=await (await get('/api/google/workspace-archive','owner')).json();
 assert.equal(initialArchive.status,'ready');
 assert.equal((await post('/api/google/workspace-archive?action=start',{},'owner','https://other.example')).status,403);

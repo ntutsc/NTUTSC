@@ -1,16 +1,10 @@
 import {env} from 'cloudflare:workers';
-import {publishedDirectory,sessionMembers} from '../../../lib/session-directory.mjs';
 import {and,eq} from 'drizzle-orm';
 import {getDb} from '../../../db';
 import {representativeContacts} from '../../../db/schema';
-import {getReportAccess,accessDenied,listReportAccess,privateHeaders} from '../../report-access';
+import {getReportAccess,accessDenied,directoryMembers,privateHeaders} from '../../report-access';
 import {normalizeEmail} from '../../access-policy';
 import {cleanContact,contactProjection} from '../../../lib/representative-contacts.mjs';
-async function directoryMembers(){
- const config=env as unknown as Record<string,string>;
- const roster=publishedDirectory(config.PUBLIC_REPRESENTATIVE_DIRECTORY,config.PUBLIC_REPRESENTATIVE_SOCIALS);
- return sessionMembers(await listReportAccess(),roster) as Array<{name:string;email:string;state:string;published?:{contactEmail:string;phone:string;departments:string[];clubs:string[]}}>;
-}
 export async function GET(req:Request){
  const publicView=new URL(req.url).searchParams.get('public')==='1',access=publicView?null:await getReportAccess();
  if(access&&(!access.user||!access.role))return accessDenied(access);
